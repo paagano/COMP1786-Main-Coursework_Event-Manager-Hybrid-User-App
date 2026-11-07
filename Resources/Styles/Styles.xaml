@@ -1,0 +1,82 @@
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+	<!-- Application Background -->
+	<Style TargetType="ContentPage">
+		<Setter Property="BackgroundColor"
+                Value="{StaticResource AppBackground}" />
+	</Style>
+
+	<!-- Primary Button -->
+	<Style x:Key="PrimaryButtonStyle"
+           TargetType="Button">
+		<Setter Property="BackgroundColor"
+                Value="{StaticResource Primary}" />
+		<Setter Property="TextColor"
+                Value="White" />
+		<Setter Property="CornerRadius"
+                Value="24" />
+		<Setter Property="FontAttributes"
+                Value="Bold" />
+		<Setter Property="Padding"
+                Value="20,12" />
+	</Style>
+
+	<!-- Secondary Button -->
+	<Style x:Key="SecondaryButtonStyle"
+           TargetType="Button">
+		<Setter Property="BackgroundColor"
+                Value="{StaticResource Secondary}" />
+		<Setter Property="TextColor"
+                Value="White" />
+		<Setter Property="CornerRadius"
+                Value="24" />
+		<Setter Property="FontAttributes"
+                Value="Bold" />
+		<Setter Property="Padding"
+                Value="20,12" />
+	</Style>
+
+	<!-- Primary Heading -->
+	<Style x:Key="HeadingStyle"
+           TargetType="Label">
+		<Setter Property="TextColor"
+                Value="{StaticResource TextPrimary}" />
+		<Setter Property="FontAttributes"
+                Value="Bold" />
+		<Setter Property="FontSize"
+                Value="22" />
+	</Style>
+
+	<!-- Secondary Text -->
+	<Style x:Key="SubtitleStyle"
+           TargetType="Label">
+		<Setter Property="TextColor"
+                Value="{StaticResource TextSecondary}" />
+		<Setter Property="FontSize"
+                Value="14" />
+	</Style>
+
+	<!-- Dashboard Card -->
+	<Style x:Key="CardStyle"
+           TargetType="Border">
+		<Setter Property="BackgroundColor"
+                Value="{StaticResource CardBackground}" />
+		<Setter Property="Stroke"
+                Value="{StaticResource Border}" />
+		<Setter Property="StrokeThickness"
+                Value="1" />
+		<Setter Property="Padding"
+                Value="16" />
+		<Setter Property="Margin"
+                Value="0,6" />
+		<Setter Property="StrokeShape">
+			<Setter.Value>
+				<RoundRectangle CornerRadius="16" />
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+</ResourceDictionary>

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    x:Class="EventManagerHybridApp.Views.EventDetailsPage"
+    Title="Event Details"
+    BackgroundColor="{StaticResource PageBackground}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="18">
+
+            <!-- Header -->
+            <Label
+                Text="Event Details"
+                FontSize="26"
+                FontAttributes="Bold"
+                TextColor="{StaticResource Primary}" />
+
+            <!-- Event Name -->
+            <Label
+                x:Name="EventNameLabel"
+                Text="Event Name"
+                FontSize="24"
+                FontAttributes="Bold"
+                TextColor="{StaticResource TextPrimary}" />
+
+            <!-- Status -->
+            <Label
+                x:Name="EventStatusLabel"
+                Text="Status: Published"
+                FontSize="14"
+                TextColor="{StaticResource TextSecondary}" />
+
+            <!-- Description -->
+            <Border
+                Padding="18"
+                Stroke="{StaticResource BorderColor}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 14">
+
+                <VerticalStackLayout Spacing="8">
+                    <Label
+                        Text="Description"
+                        FontAttributes="Bold"
+                        FontSize="16"
+                        TextColor="{StaticResource Primary}" />
+
+                    <Label
+                        x:Name="DescriptionLabel"
+                        Text="No description available."
+                        FontSize="14"
+                        TextColor="{StaticResource TextPrimary}" />
+                </VerticalStackLayout>
+
+            </Border>
+
+            <!-- Event Information -->
+            <Border
+                Padding="18"
+                Stroke="{StaticResource BorderColor}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 14">
+
+                <VerticalStackLayout Spacing="14">
+
+                    <Label
+                        Text="Event Information"
+                        FontSize="18"
+                        FontAttributes="Bold"
+                        TextColor="{StaticResource Primary}" />
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Date" FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Label x:Name="DateLabel"
+                               Text="Date not specified"
+                               TextColor="{StaticResource TextPrimary}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Location" FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Label x:Name="LocationLabel"
+                               Text="Location not specified"
+                               TextColor="{StaticResource TextPrimary}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Organiser" FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Label x:Name="OrganiserLabel"
+                               Text="Organiser not specified"
+                               TextColor="{StaticResource TextPrimary}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Contact Email" FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Label x:Name="EmailLabel"
+                               Text="Not provided"
+                               TextColor="{StaticResource TextPrimary}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Contact Phone" FontAttributes="Bold"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Label x:Name="PhoneLabel"
+                               Text="Not provided"
+                               TextColor="{StaticResource TextPrimary}" />
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+            </Border>
+
+            <!-- Back Button -->
+            <Button
+                Text="← Back to Events"
+                Clicked="OnBackClicked"
+                BackgroundColor="{StaticResource Primary}"
+                TextColor="White"
+                CornerRadius="12"
+                HeightRequest="50" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

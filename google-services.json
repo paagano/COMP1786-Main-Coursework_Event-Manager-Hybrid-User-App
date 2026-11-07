@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "613180402378",
+    "project_id": "event-manager-cloud-sync",
+    "storage_bucket": "event-manager-cloud-sync.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:613180402378:android:28f26473b350e0c6b26233",
+        "android_client_info": {
+          "package_name": "com.example.eventmanageradminapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD22OCWqLqBiAXdxn78Fqfp-sa-gYqiurM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:613180402378:android:92113b0f26ba9ff1b26233",
+        "android_client_info": {
+          "package_name": "com.example.eventmanagerhybridapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD22OCWqLqBiAXdxn78Fqfp-sa-gYqiurM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
