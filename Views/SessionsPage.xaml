@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="EventManagerHybridApp.Views.SessionsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Event Sessions"
+    BackgroundColor="#F4F7FB">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- HEADER -->
+        <Grid
+            Grid.Row="0"
+            Padding="20,18"
+            BackgroundColor="#17365D"
+            ColumnDefinitions="Auto,*">
+
+            <Button
+                Text="‹"
+                FontSize="30"
+                TextColor="White"
+                BackgroundColor="Transparent"
+                Padding="0"
+                WidthRequest="45"
+                HeightRequest="45"
+                Clicked="OnBackClicked"
+                VerticalOptions="Center"/>
+
+            <VerticalStackLayout
+                Grid.Column="1"
+                VerticalOptions="Center"
+                Spacing="4">
+
+                <Label
+                    Text="EVENT SESSIONS"
+                    FontSize="12"
+                    FontAttributes="Bold"
+                    TextColor="#B9D7F5"/>
+
+                <Label
+                    x:Name="EventNameLabel"
+                    Text="Loading event..."
+                    FontSize="20"
+                    FontAttributes="Bold"
+                    TextColor="White"
+                    LineBreakMode="TailTruncation"
+                    MaxLines="2"/>
+
+            </VerticalStackLayout>
+
+        </Grid>
+
+        <!-- CONTENT -->
+        <Grid
+            Grid.Row="1"
+            RowDefinitions="Auto,Auto,*"
+            Padding="18"
+            RowSpacing="12">
+
+            <!-- SESSION COUNT AND REFRESH -->
+            <Grid
+                Grid.Row="0"
+                ColumnDefinitions="*,Auto"
+                VerticalOptions="Center">
+
+                <Label
+                    x:Name="SessionCountLabel"
+                    Text="Sessions"
+                    FontSize="16"
+                    FontAttributes="Bold"
+                    TextColor="#17365D"
+                    VerticalOptions="Center"/>
+
+                <Button
+                    Grid.Column="1"
+                    Text="↻ Refresh"
+                    FontSize="13"
+                    TextColor="#17365D"
+                    BackgroundColor="White"
+                    BorderColor="#D6DFEA"
+                    BorderWidth="1"
+                    CornerRadius="10"
+                    Padding="12,6"
+                    Clicked="OnRefreshClicked"/>
+
+            </Grid>
+
+            <!-- STATUS -->
+            <VerticalStackLayout
+                Grid.Row="1"
+                x:Name="StatusContainer"
+                Spacing="6">
+
+                <ActivityIndicator
+                    x:Name="LoadingIndicator"
+                    IsRunning="False"
+                    IsVisible="False"
+                    Color="#17365D"/>
+
+                <Label
+                    x:Name="StatusLabel"
+                    Text=""
+                    FontSize="13"
+                    TextColor="#64748B"
+                    HorizontalTextAlignment="Center"/>
+
+            </VerticalStackLayout>
+
+            <!-- SESSIONS LIST -->
+            <CollectionView
+                Grid.Row="2"
+                x:Name="SessionsCollectionView"
+                SelectionMode="None"
+                ItemsLayout="VerticalList"
+                VerticalOptions="FillAndExpand">
+
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout
+                        Padding="25"
+                        Spacing="12"
+                        VerticalOptions="Center"
+                        HorizontalOptions="Center">
+
+                        <Label
+                            Text="📅"
+                            FontSize="45"
+                            HorizontalTextAlignment="Center"/>
+
+                        <Label
+                            Text="No sessions available"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            TextColor="#334155"
+                            HorizontalTextAlignment="Center"/>
+
+                        <Label
+                            Text="Sessions associated with this event will appear here."
+                            FontSize="13"
+                            TextColor="#64748B"
+                            HorizontalTextAlignment="Center"/>
+
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+
+                        <Border
+                            BackgroundColor="White"
+                            Stroke="#E2E8F0"
+                            StrokeThickness="1"
+                            Padding="16"
+                            Margin="0,0,0,12">
+
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="14"/>
+                            </Border.StrokeShape>
+
+                            <VerticalStackLayout Spacing="12">
+
+                                <!-- SESSION TITLE -->
+                                <Label
+                                    Text="{Binding Name}"
+                                    FontSize="18"
+                                    FontAttributes="Bold"
+                                    TextColor="#17365D"
+                                    LineBreakMode="WordWrap"/>
+
+                                <!-- TIME AND TYPE -->
+                                <Grid
+                                    ColumnDefinitions="*,Auto"
+                                    ColumnSpacing="10">
+
+                                    <Label
+                                        Text="{Binding Time}"
+                                        FontSize="13"
+                                        TextColor="#475569"
+                                        VerticalOptions="Center"/>
+
+                                    <Border
+                                        Grid.Column="1"
+                                        BackgroundColor="#EAF2FF"
+                                        Padding="10,4"
+                                        StrokeThickness="0">
+
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="8"/>
+                                        </Border.StrokeShape>
+
+                                        <Label
+                                            Text="{Binding Type}"
+                                            FontSize="11"
+                                            FontAttributes="Bold"
+                                            TextColor="#2457A6"/>
+
+                                    </Border>
+
+                                </Grid>
+
+                                <BoxView
+                                    HeightRequest="1"
+                                    Color="#E2E8F0"/>
+
+                                <!-- SPEAKER -->
+                                <Grid
+                                    ColumnDefinitions="25,*"
+                                    ColumnSpacing="8">
+
+                                    <Label
+                                        Text="🎤"
+                                        FontSize="16"/>
+
+                                    <Label
+                                        Grid.Column="1"
+                                        Text="{Binding Speaker}"
+                                        FontSize="14"
+                                        TextColor="#334155"/>
+
+                                </Grid>
+
+                                <!-- ROOM -->
+                                <Grid
+                                    ColumnDefinitions="25,*"
+                                    ColumnSpacing="8">
+
+                                    <Label
+                                        Text="📍"
+                                        FontSize="16"/>
+
+                                    <Label
+                                        Grid.Column="1"
+                                        Text="{Binding Room}"
+                                        FontSize="14"
+                                        TextColor="#334155"/>
+
+                                </Grid>
+
+                                <!-- DESCRIPTION -->
+                                <Label
+                                    Text="{Binding Description}"
+                                    FontSize="13"
+                                    TextColor="#64748B"
+                                    LineBreakMode="WordWrap"/>
+
+                                <!-- VIEW SESSION PHOTOS -->
+                                <Button
+                                    Text="▣  View Photos"
+                                    FontSize="14"
+                                    FontAttributes="Bold"
+                                    TextColor="White"
+                                    BackgroundColor="#17365D"
+                                    CornerRadius="10"
+                                    Padding="12,10"
+                                    HorizontalOptions="Fill"
+                                    Clicked="OnViewSessionPhotosClicked"/>
+
+                            </VerticalStackLayout>
+
+                        </Border>
+
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+            </CollectionView>
+
+        </Grid>
+
+    </Grid>
+
+</ContentPage>

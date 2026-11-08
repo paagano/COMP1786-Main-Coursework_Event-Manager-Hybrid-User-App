@@ -87,7 +87,7 @@
 								<Label Text="Upcoming"
                                        FontSize="12"
                                        TextColor="{StaticResource TextSecondary}"/>
-								<Label Text="0"
+								<Label x:Name="UpcomingEventsLabel" Text="0"
                                        FontSize="20"
                                        FontAttributes="Bold"
                                        TextColor="{StaticResource Primary}"/>
@@ -98,7 +98,7 @@
 								<Label Text="My Events"
                                        FontSize="12"
                                        TextColor="{StaticResource TextSecondary}"/>
-								<Label Text="0"
+								<Label x:Name="MyEventsLabel" Text="0"
                                        FontSize="20"
                                        FontAttributes="Bold"
                                        TextColor="{StaticResource Secondary}"/>
@@ -109,7 +109,7 @@
 								<Label Text="Favourites"
                                        FontSize="12"
                                        TextColor="{StaticResource TextSecondary}"/>
-								<Label Text="0"
+								<Label x:Name="FavoritesCountLabel" Text="0"
                                        FontSize="20"
                                        FontAttributes="Bold"
                                        TextColor="{StaticResource Warning}"/>
@@ -150,7 +150,7 @@
 				<Grid ColumnDefinitions="*,*"
                       ColumnSpacing="12">
 
-					<Button Text="&#x2665;  My Favourites"
+					<Button x:Name="FavoritesButton" Text="&#x2665;  My Favourites"
                             Grid.Column="0"
                             Style="{StaticResource PrimaryButtonStyle}"
                             FontSize="13"
@@ -168,7 +168,7 @@
 				<Grid ColumnDefinitions="*,Auto"
                       Margin="0,4,0,0">
 
-					<Label Text="Upcoming Events"
+					<Label x:Name="EventsSectionTitle" Text="All Events"
                            Style="{StaticResource HeadingStyle}"
                            VerticalOptions="Center"/>
 

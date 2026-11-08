@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="EventManagerHybridApp.Views.FullScreenPhotoPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Photo"
+    BackgroundColor="Black"
+    Shell.NavBarIsVisible="False">
+
+    <Grid BackgroundColor="Black">
+
+        <!-- Full-screen photo -->
+        <Image
+            x:Name="FullScreenImage"
+            Aspect="AspectFit"
+            HorizontalOptions="Fill"
+            VerticalOptions="Fill"/>
+
+        <!-- Top overlay -->
+        <Grid
+            VerticalOptions="Start"
+            BackgroundColor="#99000000"
+            Padding="12"
+            ColumnDefinitions="Auto,*">
+
+            <Button
+                Text="‹"
+                FontSize="32"
+                TextColor="White"
+                BackgroundColor="Transparent"
+                WidthRequest="45"
+                HeightRequest="45"
+                Padding="0"
+                Clicked="OnBackClicked"/>
+
+            <Label
+                x:Name="PhotoTitleLabel"
+                Grid.Column="1"
+                Text="Photo"
+                FontSize="16"
+                FontAttributes="Bold"
+                TextColor="White"
+                VerticalOptions="Center"
+                LineBreakMode="TailTruncation"
+                MaxLines="1"/>
+
+        </Grid>
+
+        <!-- Loading indicator -->
+        <ActivityIndicator
+            x:Name="PhotoLoadingIndicator"
+            Color="White"
+            WidthRequest="45"
+            HeightRequest="45"
+            HorizontalOptions="Center"
+            VerticalOptions="Center"
+            IsRunning="False"
+            IsVisible="False"/>
+
+        <!-- Error message -->
+        <Label
+            x:Name="PhotoErrorLabel"
+            Text="Unable to load photo."
+            TextColor="White"
+            FontSize="15"
+            HorizontalTextAlignment="Center"
+            VerticalTextAlignment="Center"
+            HorizontalOptions="Center"
+            VerticalOptions="Center"
+            IsVisible="False"
+            Margin="25"/>
+
+    </Grid>
+
+</ContentPage>

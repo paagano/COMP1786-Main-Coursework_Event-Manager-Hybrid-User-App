@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="EventManagerHybridApp.Views.SessionGalleryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Session Photos"
+    BackgroundColor="#F4F7FB">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ================================================= -->
+        <!-- HEADER                                             -->
+        <!-- ================================================= -->
+
+        <Grid
+            Grid.Row="0"
+            BackgroundColor="#2C4054"
+            Padding="15"
+            ColumnDefinitions="Auto,*">
+
+            <Button
+                Text="‹"
+                FontSize="32"
+                TextColor="White"
+                BackgroundColor="Transparent"
+                Padding="0"
+                WidthRequest="45"
+                Clicked="OnBackClicked"/>
+
+            <Label
+                Grid.Column="1"
+                Text="Session Photos"
+                FontSize="18"
+                FontAttributes="Bold"
+                TextColor="White"
+                VerticalOptions="Center"/>
+
+        </Grid>
+
+        <!-- ================================================= -->
+        <!-- GALLERY CONTENT                                    -->
+        <!-- ================================================= -->
+
+        <Grid
+            Grid.Row="1"
+            RowDefinitions="Auto,*"
+            BackgroundColor="#F4F7FB">
+
+            <!-- SESSION INFORMATION -->
+
+            <Grid
+                Grid.Row="0"
+                Padding="20,18"
+                BackgroundColor="White"
+                ColumnDefinitions="*,Auto">
+
+                <VerticalStackLayout
+                    Spacing="5"
+                    VerticalOptions="Center">
+
+                    <Label
+                        x:Name="GalleryTitleLabel"
+                        Text="Session Photos"
+                        FontSize="21"
+                        FontAttributes="Bold"
+                        TextColor="#263445"/>
+
+                    <Label
+                        x:Name="PhotoCountLabel"
+                        Text="0 photos"
+                        FontSize="12"
+                        TextColor="#718096"/>
+
+                </VerticalStackLayout>
+
+                <Button
+                    Grid.Column="1"
+                    Text="↻"
+                    FontSize="20"
+                    TextColor="#2563EB"
+                    BackgroundColor="#EFF6FF"
+                    CornerRadius="12"
+                    WidthRequest="48"
+                    HeightRequest="48"
+                    VerticalOptions="Center"
+                    Clicked="OnRefreshClicked"/>
+
+            </Grid>
+
+            <!-- PHOTO DISPLAY AREA -->
+
+            <Grid Grid.Row="1">
+
+                <!-- LOADING -->
+
+                <VerticalStackLayout
+                    x:Name="LoadingLayout"
+                    IsVisible="False"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    Spacing="15">
+
+                    <ActivityIndicator
+                        IsRunning="True"
+                        Color="#2563EB"
+                        WidthRequest="45"
+                        HeightRequest="45"/>
+
+                    <Label
+                        Text="Loading session photos..."
+                        FontSize="14"
+                        TextColor="#718096"
+                        HorizontalTextAlignment="Center"/>
+
+                </VerticalStackLayout>
+
+                <!-- EMPTY GALLERY -->
+
+                <VerticalStackLayout
+                    x:Name="EmptyLayout"
+                    IsVisible="True"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    Spacing="15"
+                    Padding="25">
+
+                    <Label
+                        Text="📷"
+                        FontSize="55"
+                        HorizontalTextAlignment="Center"/>
+
+                    <Label
+                        Text="No Photos Yet"
+                        FontSize="20"
+                        FontAttributes="Bold"
+                        TextColor="#263445"
+                        HorizontalTextAlignment="Center"/>
+
+                    <Label
+                        Text="Photos uploaded for this session will appear here."
+                        FontSize="14"
+                        TextColor="#718096"
+                        HorizontalTextAlignment="Center"/>
+
+                    <Button
+                        Text="Refresh Gallery"
+                        BackgroundColor="#2563EB"
+                        TextColor="White"
+                        CornerRadius="12"
+                        HeightRequest="45"
+                        WidthRequest="280"
+                        Clicked="OnRefreshClicked"/>
+
+                </VerticalStackLayout>
+
+                <!-- PHOTO COLLECTION -->
+
+                <CollectionView
+                    x:Name="PhotosCollectionView"
+                    IsVisible="False"
+                    ItemsSource="{Binding Photos}"
+                    SelectionMode="None"
+                    Margin="10">
+
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout
+                            Orientation="Vertical"
+                            Span="2"
+                            VerticalItemSpacing="12"
+                            HorizontalItemSpacing="12"/>
+                    </CollectionView.ItemsLayout>
+
+                    <CollectionView.ItemTemplate>
+
+                        <DataTemplate>
+
+                            <Border
+                                BackgroundColor="White"
+                                Stroke="#E2E8F0"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="0">
+
+                                <Grid RowDefinitions="180,Auto">
+
+                                    <!-- PHOTO -->
+
+                                    <Grid Grid.Row="0">
+
+                                        <Image
+                                            Source="{Binding ImageUrl}"
+                                            Aspect="AspectFill"/>
+
+                                        <Grid
+                                            BackgroundColor="#66000000"
+                                            VerticalOptions="End"
+                                            Padding="8">
+
+                                            <Label
+                                                Text="{Binding PhotoName}"
+                                                FontSize="10"
+                                                TextColor="White"
+                                                LineBreakMode="TailTruncation"
+                                                MaxLines="1"/>
+
+                                        </Grid>
+
+                                    </Grid>
+
+                                    <!-- TAP AREA -->
+
+                                    <Grid
+                                        Grid.Row="0"
+                                        BackgroundColor="Transparent">
+
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Tapped="OnPhotoTapped"/>
+                                        </Grid.GestureRecognizers>
+
+                                    </Grid>
+
+                                </Grid>
+
+                            </Border>
+
+                        </DataTemplate>
+
+                    </CollectionView.ItemTemplate>
+
+                </CollectionView>
+
+            </Grid>
+
+        </Grid>
+
+    </Grid>
+
+</ContentPage>

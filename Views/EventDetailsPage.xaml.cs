@@ -4,28 +4,51 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Maui.Controls;
 using EventManagerHybridApp.Models;
+using EventManagerHybridApp.Services;
 
 namespace EventManagerHybridApp.Views;
 
-public partial class EventDetailsPage : ContentPage
+public partial class EventDetailsPage : ContentPage, IQueryAttributable
 {
-    private readonly Dictionary<string, object> _eventData;
+    private readonly Dictionary<string, object> _eventData = new();
+    private OfflineModeService? _offlineModeService;
 
-    public EventDetailsPage(Dictionary<string, object> eventData)
+    public EventDetailsPage()
     {
         InitializeComponent();
+    }
 
-        _eventData = eventData ?? new Dictionary<string, object>();
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+
+        _offlineModeService =
+            Application.Current?.Handler?.MauiContext?.Services
+                .GetService(typeof(OfflineModeService))
+                as OfflineModeService;
 
         LoadEventDetails();
     }
 
-    // ---------------------------------------------------------
-    // LOAD EVENT DETAILS
-    // ---------------------------------------------------------
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (query.TryGetValue("EventData", out object? value)
+            && value is Dictionary<string, object> eventData)
+        {
+            _eventData.Clear();
+
+            foreach (var item in eventData)
+                _eventData[item.Key] = item.Value;
+
+            LoadEventDetails();
+        }
+    }
 
     private void LoadEventDetails()
     {
+        if (_eventData.Count == 0)
+            return;
+
         EventNameLabel.Text = GetValue(
             new[] { "name", "eventName", "title", "event_name" },
             "Untitled Event");
@@ -47,8 +70,14 @@ public partial class EventDetailsPage : ContentPage
             "Location not specified");
 
         OrganiserLabel.Text = GetValue(
-            new[] { "organiser", "organizer", "organiserName",
-                    "organizerName", "createdBy" },
+            new[]
+            {
+                "organiser",
+                "organizer",
+                "organiserName",
+                "organizerName",
+                "createdBy"
+            },
             "Organiser not specified");
 
         EmailLabel.Text = GetValue(
@@ -59,10 +88,6 @@ public partial class EventDetailsPage : ContentPage
             new[] { "contactPhone", "phone" },
             "Not provided");
     }
-
-    // ---------------------------------------------------------
-    // GET EVENT FIELD
-    // ---------------------------------------------------------
 
     private string GetValue(string[] keys, string defaultValue)
     {
@@ -78,20 +103,12 @@ public partial class EventDetailsPage : ContentPage
             : result;
     }
 
-    // ---------------------------------------------------------
-    // CASE-INSENSITIVE FIELD LOOKUP
-    // ---------------------------------------------------------
-
     private static object? FindValue(
         Dictionary<string, object> data,
         string[] keys)
     {
         return EventModel.FindValue(data, keys);
     }
-
-    // ---------------------------------------------------------
-    // READ FIRESTORE VALUES
-    // ---------------------------------------------------------
 
     private static string ReadValue(object value)
     {
@@ -162,7 +179,6 @@ public partial class EventDetailsPage : ContentPage
             }
         }
 
-        // Handle Plugin.Firebase timestamp objects.
         var toDateTime = value.GetType()
             .GetMethod("ToDateTime", Type.EmptyTypes);
 
@@ -174,10 +190,6 @@ public partial class EventDetailsPage : ContentPage
 
         return value.ToString() ?? string.Empty;
     }
-
-    // ---------------------------------------------------------
-    // FORMAT EVENT DATE
-    // ---------------------------------------------------------
 
     private string GetFormattedDate(
         string[] keys,
@@ -206,7 +218,6 @@ public partial class EventDetailsPage : ContentPage
                 .ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
         }
 
-        // Also accept dates formatted as dd/MM/yyyy.
         if (DateTime.TryParseExact(
                 text,
                 new[] { "dd/MM/yyyy", "d/M/yyyy" },
@@ -223,10 +234,6 @@ public partial class EventDetailsPage : ContentPage
             ? defaultValue
             : text;
     }
-
-    // ---------------------------------------------------------
-    // JSON HELPER
-    // ---------------------------------------------------------
 
     private static bool TryGetJsonPropertyIgnoreCase(
         JsonElement json,
@@ -248,10 +255,6 @@ public partial class EventDetailsPage : ContentPage
         value = default;
         return false;
     }
-
-    // ---------------------------------------------------------
-    // DICTIONARY HELPER
-    // ---------------------------------------------------------
 
     private static bool TryGetDictionaryValueIgnoreCase(
         Dictionary<string, object> dictionary,
@@ -275,12 +278,119 @@ public partial class EventDetailsPage : ContentPage
     }
 
     // ---------------------------------------------------------
+    // VIEW EVENT SESSIONS
+    // ---------------------------------------------------------
+
+    private async void OnViewSessionsClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            object? eventIdValue = FindValue(
+                _eventData,
+                new[] { "localId", "eventId", "id" });
+
+            if (eventIdValue == null)
+            {
+                await DisplayAlert(
+                    "Sessions",
+                    "Unable to identify the selected event.",
+                    "OK");
+
+                return;
+            }
+
+            string eventIdText = ReadValue(eventIdValue);
+
+            if (!long.TryParse(
+                    eventIdText,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out long eventId))
+            {
+                await DisplayAlert(
+                    "Sessions",
+                    "The selected event has an invalid ID.",
+                    "OK");
+
+                return;
+            }
+
+            await Shell.Current.GoToAsync(
+                nameof(SessionsPage),
+                true,
+                new Dictionary<string, object>
+                {
+                    ["EventId"] = eventId,
+                    ["EventName"] = EventNameLabel.Text ?? "Event Sessions"
+                });
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert(
+                "Navigation Error",
+                $"Unable to open sessions: {ex.Message}",
+                "OK");
+        }
+    }
+
+    // ---------------------------------------------------------
+    // VIEW EVENT PHOTOS
+    // ---------------------------------------------------------
+
+    private async void OnViewPhotosClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            object? eventIdValue = FindValue(
+                _eventData,
+                new[] { "localId", "eventId", "id" });
+
+            if (eventIdValue == null)
+            {
+                await DisplayAlert(
+                    "Event Photos",
+                    "Unable to identify the selected event.",
+                    "OK");
+
+                return;
+            }
+
+            string eventId = ReadValue(eventIdValue);
+
+            if (string.IsNullOrWhiteSpace(eventId))
+            {
+                await DisplayAlert(
+                    "Event Photos",
+                    "The selected event has an invalid ID.",
+                    "OK");
+
+                return;
+            }
+
+            await Shell.Current.GoToAsync(
+                nameof(EventGalleryPage),
+                true,
+                new Dictionary<string, object>
+                {
+                    ["EventId"] = eventId,
+                    ["EventName"] = EventNameLabel.Text ?? "Event Photos"
+                });
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert(
+                "Navigation Error",
+                $"Unable to open event photos: {ex.Message}",
+                "OK");
+        }
+    }
+
+    // ---------------------------------------------------------
     // BACK NAVIGATION
     // ---------------------------------------------------------
 
     private async void OnBackClicked(object sender, EventArgs e)
     {
-        if (Navigation.NavigationStack.Count > 1)
-            await Navigation.PopAsync();
+        await Shell.Current.GoToAsync("..");
     }
 }

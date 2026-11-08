@@ -6,20 +6,32 @@ using System.Threading.Tasks;
 
 using EventManagerHybridApp.Services;
 using EventManagerHybridApp.Models;
+using EventManagerHybridApp.Models.Local;
 using EventManagerHybridApp.Views;
+
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EventManagerHybridApp;
 
 public partial class MainPage : ContentPage
 {
-    private FirebaseService? _firebaseService;
+    private EventRepository? _eventRepository;
+    private SessionRepository? _sessionRepository;
+    private OfflineModeService? _offlineModeService;
+
+    // Prevent multiple synchronization prompts from being displayed.
+    private bool _isSyncPromptOpen;
 
     private List<Dictionary<string, object>> _allEvents = new();
 
     private bool _eventsLoaded;
     private bool _isLoading;
+    private bool _isNavigatingToEventDetails;
+    private bool _isDisposed;
+    private bool _showFavoritesOnly;
 
     public MainPage()
     {
@@ -34,14 +46,48 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
 
-        if (_firebaseService == null)
+        _isDisposed = false;
+
+        // -----------------------------------------------------
+        // RESOLVE SERVICES THROUGH DEPENDENCY INJECTION
+        // -----------------------------------------------------
+
+        if (_eventRepository == null ||
+            _sessionRepository == null ||
+            _offlineModeService == null)
         {
-            _firebaseService = Application.Current?
+            var services = Application.Current?
                 .Handler?
                 .MauiContext?
-                .Services?
-                .GetService<FirebaseService>();
+                .Services;
+
+            _eventRepository =
+                services?.GetService<EventRepository>();
+
+            _sessionRepository =
+                services?.GetService<SessionRepository>();
+
+            _offlineModeService =
+                services?.GetService<OfflineModeService>();
         }
+
+        // -----------------------------------------------------
+        // SUBSCRIBE TO OPERATING MODE CHANGES
+        // -----------------------------------------------------
+
+        if (_offlineModeService != null)
+        {
+            _offlineModeService.ModeChanged -=
+                OnOperatingModeChanged;
+
+            _offlineModeService.ModeChanged +=
+                OnOperatingModeChanged;
+
+        }
+
+        // -----------------------------------------------------
+        // LOAD EVENTS
+        // -----------------------------------------------------
 
         if (!_eventsLoaded)
         {
@@ -50,7 +96,151 @@ public partial class MainPage : ContentPage
     }
 
     // ---------------------------------------------------------
-    // LOAD EVENTS
+    // PAGE DISAPPEARING
+    // ---------------------------------------------------------
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+
+        // Keep service instances, but unsubscribe from mode events
+        // while the page is not visible.
+        if (_offlineModeService != null)
+        {
+            _offlineModeService.ModeChanged -=
+                OnOperatingModeChanged;
+
+        }
+    }
+
+    // ---------------------------------------------------------
+    // SHELL-INITIATED CLOUD SYNCHRONIZATION
+    // AppShell owns connectivity prompts and invokes this method
+    // after the user confirms synchronization.
+    // ---------------------------------------------------------
+
+    public async Task SynchronizeFromShellAsync()
+    {
+        if (_isDisposed || _isSyncPromptOpen)
+            return;
+
+        _isSyncPromptOpen = true;
+
+        try
+        {
+            await SynchronizeCloudDataAsync();
+        }
+        finally
+        {
+            _isSyncPromptOpen = false;
+        }
+    }
+
+    private async Task SynchronizeCloudDataAsync()
+    {
+        if (_eventRepository == null || _sessionRepository == null)
+        {
+            await DisplayAlert(
+                "Synchronization",
+                "Synchronization services could not be resolved.",
+                "OK");
+            return;
+        }
+
+        if (_offlineModeService?.IsInternetAvailable != true)
+        {
+            await DisplayAlert(
+                "Synchronization",
+                "Internet connectivity is no longer available.",
+                "OK");
+            return;
+        }
+
+        bool eventsSynchronized = false;
+        int synchronizedEventCount = 0;
+        int synchronizedSessionEventCount = 0;
+
+        try
+        {
+            // Refresh the event snapshot from Firestore.
+            List<LocalEvent> synchronizedEvents =
+                await _eventRepository.RefreshEventsFromCloudAsync();
+
+            eventsSynchronized = true;
+
+            synchronizedEventCount =
+                synchronizedEvents.Count(eventItem => !eventItem.Deleted);
+
+            // Refresh sessions for each non-deleted event.
+            synchronizedSessionEventCount =
+                await _sessionRepository.SynchronizeAllSessionsAsync(
+                    synchronizedEvents);
+
+            // Reload the dashboard from SQLite. This keeps the current
+            // Online/Offline operating mode unchanged.
+            _eventsLoaded = false;
+            await LoadEventsAsync();
+
+            await DisplayAlert(
+                "Synchronization Complete",
+                $"Events synchronized: {synchronizedEventCount}\\n" +
+                $"Events with successful session synchronization: " +
+                $"{synchronizedSessionEventCount}\\n\\n" +
+                "Your locally cached data has been updated.",
+                "OK");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Cloud synchronization error: {ex}");
+
+            await DisplayAlert(
+                "Synchronization",
+                eventsSynchronized
+                    ? "Events were synchronized, but the synchronization " +
+                      "process encountered an error.\\n\\n" + ex.Message
+                    : "Event synchronization failed. Your existing local " +
+                      "data has been retained.\\n\\n" + ex.Message,
+                "OK");
+        }
+    }
+
+    // ---------------------------------------------------------
+    // OPERATING MODE CHANGED
+    // ---------------------------------------------------------
+
+    private void OnOperatingModeChanged(
+        object? sender,
+        AppOperatingMode mode)
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            if (_isDisposed)
+                return;
+
+            // Prevent stale cached/cloud data from being treated
+            // as the latest data after a mode switch.
+            _eventsLoaded = false;
+
+            await LoadEventsAsync();
+        });
+    }
+
+    // ---------------------------------------------------------
+    // REFRESH AFTER APP SHELL SYNCHRONIZATION
+    // ---------------------------------------------------------
+
+    public async Task RefreshAfterSynchronizationAsync()
+    {
+        if (_isDisposed)
+            return;
+
+        _eventsLoaded = false;
+        await LoadEventsAsync();
+    }
+
+    // ---------------------------------------------------------
+    // LOAD EVENTS THROUGH EVENT REPOSITORY
     // ---------------------------------------------------------
 
     private async Task LoadEventsAsync()
@@ -62,36 +252,96 @@ public partial class MainPage : ContentPage
 
         try
         {
-            if (_firebaseService == null)
+            // -----------------------------------------------------
+            // CHECK REPOSITORY
+            // -----------------------------------------------------
+
+            if (_eventRepository == null)
             {
                 await DisplayAlert(
-                    "Firebase Connection Error",
-                    "FirebaseService could not be resolved.",
+                    "Events Connection Error",
+                    "EventRepository could not be resolved.",
                     "OK");
 
                 return;
             }
 
-            var events = await _firebaseService.GetEventsAsync();
+            // -----------------------------------------------------
+            // INITIALISE SQLITE DATABASE
+            // -----------------------------------------------------
 
-            if (!string.IsNullOrWhiteSpace(_firebaseService.LastError))
+            await AppDatabase.Instance.InitializeAsync();
+
+            // -----------------------------------------------------
+            // DETERMINE OPERATING MODE
+            // -----------------------------------------------------
+
+            bool offlineMode =
+                _offlineModeService?.IsOfflineMode ?? false;
+
+            List<LocalEvent> localEvents;
+
+            // -----------------------------------------------------
+            // OFFLINE MODE
+            // -----------------------------------------------------
+            // Retrieve events exclusively from SQLite.
+            // No Firestore refresh is requested.
+            // -----------------------------------------------------
+
+            if (offlineMode)
             {
-                await DisplayAlert(
-                    "Firebase Diagnostic",
-                    _firebaseService.LastError,
-                    "OK");
+                localEvents =
+                    await _eventRepository.GetEventsAsync(
+                        refreshFromCloud: false);
+            }
+            else
+            {
+                // -------------------------------------------------
+                // ONLINE MODE
+                // -------------------------------------------------
+                // Attempt cloud refresh.
+                // EventRepository falls back to SQLite if cloud
+                // retrieval fails.
+                // -------------------------------------------------
+
+                localEvents =
+                    await _eventRepository.GetEventsAsync(
+                        refreshFromCloud: true);
             }
 
-            _allEvents = events ?? new();
+            // -----------------------------------------------------
+            // CONVERT LOCAL EVENT ENTITIES INTO DICTIONARIES
+            // -----------------------------------------------------
+            // Preserve compatibility with EventDetailsPage and
+            // the existing event-card implementation.
+            // -----------------------------------------------------
+
+            _allEvents = localEvents
+                .Where(eventItem => !eventItem.Deleted)
+                .Select(ConvertLocalEventToDictionary)
+                .ToList();
 
             _eventsLoaded = true;
+
+            // -----------------------------------------------------
+            // UPDATE DASHBOARD AND EVENT CARDS
+            // -----------------------------------------------------
 
             UpdateDashboardCounts();
 
             DisplayEvents(_allEvents);
+
+            // -----------------------------------------------------
+            // UPDATE MODE INDICATOR
+            // -----------------------------------------------------
+
+            UpdateOperatingModeIndicator();
         }
         catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine(
+                $"LoadEventsAsync error: {ex}");
+
             await DisplayAlert(
                 "Events",
                 $"Unable to load events.\n{ex.Message}",
@@ -104,15 +354,63 @@ public partial class MainPage : ContentPage
     }
 
     // ---------------------------------------------------------
+    // CONVERT LOCAL EVENT TO EXISTING EVENT DICTIONARY
+    // ---------------------------------------------------------
+
+    private static Dictionary<string, object>
+        ConvertLocalEventToDictionary(LocalEvent eventItem)
+    {
+        return new Dictionary<string, object>
+        {
+            ["localId"] = eventItem.LocalId,
+            ["firestoreDocumentId"] =
+                eventItem.FirestoreDocumentId,
+
+            ["name"] = eventItem.Name,
+            ["date"] = eventItem.Date,
+            ["location"] = eventItem.Location,
+            ["organiser"] = eventItem.Organiser,
+            ["description"] = eventItem.Description,
+            ["contactEmail"] = eventItem.ContactEmail,
+            ["contactPhone"] = eventItem.ContactPhone,
+            ["status"] = eventItem.Status,
+            ["type"] = eventItem.Type,
+            ["recordType"] = eventItem.RecordType,
+            ["deleted"] = eventItem.Deleted,
+            ["isFavorite"] = eventItem.IsFavorite
+        };
+    }
+
+    // ---------------------------------------------------------
+    // OPERATING MODE INDICATOR
+    // ---------------------------------------------------------
+
+    private void UpdateOperatingModeIndicator()
+    {
+        // AppShell owns the persistent offline banner.
+        // This method intentionally does not modify the
+        // event-card layout or duplicate the banner.
+    }
+
+    // ---------------------------------------------------------
     // DASHBOARD COUNTS
     // ---------------------------------------------------------
 
     private void UpdateDashboardCounts()
     {
-        TotalEventsLabel.Text = _allEvents.Count.ToString();
+        TotalEventsLabel.Text =
+            _allEvents.Count.ToString();
+
+        var displayedEvents = GetDisplayedEvents();
 
         EventsCountLabel.Text =
-            $"{_allEvents.Count} event{(_allEvents.Count == 1 ? "" : "s")}";
+            $"{displayedEvents.Count} event" +
+            $"{(displayedEvents.Count == 1 ? "" : "s")}";
+
+        UpcomingEventsLabel.Text = _allEvents.Count.ToString();
+        MyEventsLabel.Text = "0";
+        FavoritesCountLabel.Text =
+            _allEvents.Count(eventData => GetFavorite(eventData)).ToString();
     }
 
     // ---------------------------------------------------------
@@ -147,24 +445,31 @@ public partial class MainPage : ContentPage
                     {
                         Text = "📅",
                         FontSize = 42,
-                        HorizontalOptions = LayoutOptions.Center
+                        HorizontalOptions =
+                            LayoutOptions.Center
                     },
 
                     new Label
                     {
                         Text = "No events available",
                         FontSize = 16,
-                        FontAttributes = FontAttributes.Bold,
-                        TextColor = Color.FromArgb("#1E293B"),
-                        HorizontalOptions = LayoutOptions.Center
+                        FontAttributes =
+                            FontAttributes.Bold,
+                        TextColor =
+                            Color.FromArgb("#1E293B"),
+                        HorizontalOptions =
+                            LayoutOptions.Center
                     },
 
                     new Label
                     {
-                        Text = "Published events will appear here.",
+                        Text =
+                            "Published events will appear here.",
                         FontSize = 13,
-                        TextColor = Color.FromArgb("#64748B"),
-                        HorizontalOptions = LayoutOptions.Center
+                        TextColor =
+                            Color.FromArgb("#64748B"),
+                        HorizontalOptions =
+                            LayoutOptions.Center
                     }
                 }
             };
@@ -175,7 +480,8 @@ public partial class MainPage : ContentPage
 
         foreach (var eventData in events)
         {
-            EventsContainer.Children.Add(CreateEventCard(eventData));
+            EventsContainer.Children.Add(
+                CreateEventCard(eventData));
         }
     }
 
@@ -204,12 +510,23 @@ public partial class MainPage : ContentPage
 
         string organiser = GetValue(
             eventData,
-            new[] { "organiser", "organizer", "organiserName", "createdBy" },
+            new[]
+            {
+                "organiser",
+                "organizer",
+                "organiserName",
+                "createdBy"
+            },
             "Organiser not specified");
 
         string description = GetValue(
             eventData,
-            new[] { "description", "details", "eventDescription" },
+            new[]
+            {
+                "description",
+                "details",
+                "eventDescription"
+            },
             "No description available.");
 
         string status = GetValue(
@@ -217,7 +534,10 @@ public partial class MainPage : ContentPage
             new[] { "status", "eventStatus" },
             "Published");
 
-        // Card without dependency on CardStyle resource
+        // -----------------------------------------------------
+        // EVENT CARD
+        // -----------------------------------------------------
+
         var card = new Border
         {
             Padding = 14,
@@ -235,10 +555,14 @@ public partial class MainPage : ContentPage
             Spacing = 12
         };
 
-        // Event banner
+        // -----------------------------------------------------
+        // EVENT BANNER
+        // -----------------------------------------------------
+
         var banner = new Border
         {
-            BackgroundColor = Color.FromArgb("#DBEAFE"),
+            BackgroundColor =
+                Color.FromArgb("#DBEAFE"),
             HeightRequest = 110,
             StrokeThickness = 0,
             StrokeShape = new RoundRectangle
@@ -257,7 +581,10 @@ public partial class MainPage : ContentPage
 
         layout.Children.Add(banner);
 
-        // Event name
+        // -----------------------------------------------------
+        // EVENT NAME
+        // -----------------------------------------------------
+
         layout.Children.Add(new Label
         {
             Text = name,
@@ -266,7 +593,10 @@ public partial class MainPage : ContentPage
             TextColor = Color.FromArgb("#1E293B")
         });
 
-        // Description
+        // -----------------------------------------------------
+        // DESCRIPTION
+        // -----------------------------------------------------
+
         layout.Children.Add(new Label
         {
             Text = description,
@@ -275,16 +605,23 @@ public partial class MainPage : ContentPage
             MaxLines = 3
         });
 
-        // Date
-        layout.Children.Add(CreateInfoLabel($"📅  {date}"));
+        // -----------------------------------------------------
+        // EVENT INFORMATION
+        // -----------------------------------------------------
 
-        // Location
-        layout.Children.Add(CreateInfoLabel($"📍  {location}"));
+        layout.Children.Add(
+            CreateInfoLabel($"📅  {date}"));
 
-        // Organiser
-        layout.Children.Add(CreateInfoLabel($"👤  {organiser}"));
+        layout.Children.Add(
+            CreateInfoLabel($"📍  {location}"));
 
-        // Status
+        layout.Children.Add(
+            CreateInfoLabel($"👤  {organiser}"));
+
+        // -----------------------------------------------------
+        // EVENT STATUS
+        // -----------------------------------------------------
+
         layout.Children.Add(new Label
         {
             Text = $"Status: {status}",
@@ -293,9 +630,63 @@ public partial class MainPage : ContentPage
             TextColor = Color.FromArgb("#0F766E")
         });
 
+        // -----------------------------------------------------
+        // FAVOURITE TOGGLE
+        // -----------------------------------------------------
+
+        bool isFavorite = GetFavorite(eventData);
+
+        var favoriteButton = new Button
+        {
+            Text = isFavorite ? "♥  Remove Favourite" : "♡  Add to Favourites",
+            FontSize = 13,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = isFavorite ? Color.FromArgb("#BE123C") : Color.FromArgb("#475569"),
+            BackgroundColor = isFavorite ? Color.FromArgb("#FFF1F2") : Color.FromArgb("#F1F5F9"),
+            CornerRadius = 10,
+            HeightRequest = 42
+        };
+
+        favoriteButton.Clicked += async (sender, e) =>
+        {
+            await ToggleFavoriteAsync(eventData, favoriteButton);
+        };
+
+        layout.Children.Add(favoriteButton);
+
+        // -----------------------------------------------------
+        // VIEW DETAILS BUTTON
+        // -----------------------------------------------------
+
+        var viewDetailsButton = new Button
+        {
+            Text = "View Details  →",
+            FontSize = 14,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Colors.White,
+            BackgroundColor =
+                Color.FromArgb("#2563EB"),
+            CornerRadius = 10,
+            HeightRequest = 46,
+            HorizontalOptions =
+                LayoutOptions.Fill,
+            Padding = new Thickness(16, 10),
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+
+        viewDetailsButton.Clicked += async (sender, e) =>
+        {
+            await OpenEventDetailsAsync(eventData);
+        };
+
+        layout.Children.Add(viewDetailsButton);
+
         card.Content = layout;
 
-        // Navigate to Event Details on tap
+        // -----------------------------------------------------
+        // EXISTING CARD TAP NAVIGATION — PRESERVED
+        // -----------------------------------------------------
+
         var tapGesture = new TapGestureRecognizer();
 
         tapGesture.Tapped += async (sender, e) =>
@@ -315,8 +706,43 @@ public partial class MainPage : ContentPage
     private async Task OpenEventDetailsAsync(
         Dictionary<string, object> eventData)
     {
-        await Navigation.PushAsync(
-            new EventDetailsPage(eventData));
+        if (eventData == null ||
+            _isNavigatingToEventDetails)
+            return;
+
+        _isNavigatingToEventDetails = true;
+
+        try
+        {
+            if (Shell.Current == null)
+            {
+                await DisplayAlert(
+                    "Navigation Error",
+                    "Shell navigation is unavailable.",
+                    "OK");
+
+                return;
+            }
+
+            await Shell.Current.GoToAsync(
+                nameof(EventDetailsPage),
+                true,
+                new Dictionary<string, object>
+                {
+                    ["EventData"] = eventData
+                });
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert(
+                "Event Details Navigation Error",
+                ex.ToString(),
+                "OK");
+        }
+        finally
+        {
+            _isNavigatingToEventDetails = false;
+        }
     }
 
     // ---------------------------------------------------------
@@ -341,46 +767,61 @@ public partial class MainPage : ContentPage
         object? sender,
         TextChangedEventArgs e)
     {
-        string searchText = e.NewTextValue?.Trim() ?? "";
+        string searchText =
+            e.NewTextValue?.Trim() ?? "";
 
         if (string.IsNullOrWhiteSpace(searchText))
         {
-            DisplayEvents(_allEvents);
+            DisplayEvents(GetDisplayedEvents());
             UpdateDashboardCounts();
             return;
         }
 
-        var filteredEvents = _allEvents
+        var filteredEvents = GetDisplayedEvents()
             .Where(eventData =>
                 GetValue(
                     eventData,
                     new[] { "name", "eventName", "title" },
                     "")
-                    .Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    .Contains(
+                        searchText,
+                        StringComparison.OrdinalIgnoreCase)
 
                 || GetValue(
                     eventData,
                     new[] { "location", "venue" },
                     "")
-                    .Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    .Contains(
+                        searchText,
+                        StringComparison.OrdinalIgnoreCase)
 
                 || GetValue(
                     eventData,
-                    new[] { "description", "details" },
+                    new[]
+                    {
+                        "description",
+                        "details",
+                        "eventDescription"
+                    },
                     "")
-                    .Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    .Contains(
+                        searchText,
+                        StringComparison.OrdinalIgnoreCase)
 
                 || GetValue(
                     eventData,
                     new[] { "organiser", "organizer" },
                     "")
-                    .Contains(searchText, StringComparison.OrdinalIgnoreCase))
+                    .Contains(
+                        searchText,
+                        StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         DisplayEvents(filteredEvents);
 
         EventsCountLabel.Text =
-            $"{filteredEvents.Count} event{(filteredEvents.Count == 1 ? "" : "s")}";
+            $"{filteredEvents.Count} event" +
+            $"{(filteredEvents.Count == 1 ? "" : "s")}";
     }
 
     // ---------------------------------------------------------
@@ -391,10 +832,91 @@ public partial class MainPage : ContentPage
         object? sender,
         EventArgs e)
     {
-        await DisplayAlert(
-            "My Favourites",
-            "Your favourite events feature will be implemented next.",
-            "OK");
+        _showFavoritesOnly = !_showFavoritesOnly;
+
+        SearchEntry.Text = string.Empty;
+        DisplayEvents(GetDisplayedEvents());
+
+        EventsSectionTitle.Text = _showFavoritesOnly
+            ? "My Favourite Events"
+            : "Upcoming Events";
+
+        var displayedEvents = GetDisplayedEvents();
+        EventsCountLabel.Text =
+            $"{displayedEvents.Count} event" +
+            $"{(displayedEvents.Count == 1 ? "" : "s")}";
+
+        FavoritesButton.Text = _showFavoritesOnly
+            ? "♥  Show All Events"
+            : "♥  My Favourites";
+    }
+
+    // ---------------------------------------------------------
+    // FAVOURITE HELPERS
+    // ---------------------------------------------------------
+
+    private static bool GetFavorite(Dictionary<string, object> eventData)
+    {
+        return eventData.TryGetValue("isFavorite", out object? value)
+            && value != null
+            && bool.TryParse(value.ToString(), out bool result)
+            && result;
+    }
+
+    private List<Dictionary<string, object>> GetDisplayedEvents()
+    {
+        return _showFavoritesOnly
+            ? _allEvents.Where(GetFavorite).ToList()
+            : _allEvents.ToList();
+    }
+
+    private async Task ToggleFavoriteAsync(
+        Dictionary<string, object> eventData,
+        Button favoriteButton)
+    {
+        try
+        {
+            long eventId = Convert.ToInt64(eventData["localId"]);
+            LocalEvent? localEvent =
+                await AppDatabase.Instance.GetEventByIdAsync(eventId);
+
+            if (localEvent == null)
+            {
+                await DisplayAlertAsync(
+                    "Favourite",
+                    "This event is not available in local storage yet.",
+                    "OK");
+                return;
+            }
+
+            localEvent.IsFavorite = !localEvent.IsFavorite;
+            await AppDatabase.Instance.SaveEventAsync(localEvent);
+            eventData["isFavorite"] = localEvent.IsFavorite;
+
+            favoriteButton.Text = localEvent.IsFavorite
+                ? "♥  Remove Favourite"
+                : "♡  Add to Favourites";
+            favoriteButton.TextColor = localEvent.IsFavorite
+                ? Color.FromArgb("#BE123C")
+                : Color.FromArgb("#475569");
+            favoriteButton.BackgroundColor = localEvent.IsFavorite
+                ? Color.FromArgb("#FFF1F2")
+                : Color.FromArgb("#F1F5F9");
+
+            UpdateDashboardCounts();
+
+            if (_showFavoritesOnly && !localEvent.IsFavorite)
+                DisplayEvents(GetDisplayedEvents());
+
+            var displayedEvents = GetDisplayedEvents();
+            EventsCountLabel.Text =
+                $"{displayedEvents.Count} event" +
+                $"{(displayedEvents.Count == 1 ? "" : "s")}";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("Favourite Error", ex.Message, "OK");
+        }
     }
 
     // ---------------------------------------------------------
@@ -405,7 +927,11 @@ public partial class MainPage : ContentPage
         object? sender,
         EventArgs e)
     {
+        if (_isLoading)
+            return;
+
         _eventsLoaded = false;
+
         await LoadEventsAsync();
     }
 
@@ -418,7 +944,10 @@ public partial class MainPage : ContentPage
         string[] keys,
         string defaultValue)
     {
-        return EventModel.GetString(data, keys, defaultValue);
+        return EventModel.GetString(
+            data,
+            keys,
+            defaultValue);
     }
 
     // ---------------------------------------------------------
@@ -566,7 +1095,9 @@ public partial class MainPage : ContentPage
             return "Date not specified";
         }
 
-        if (DateTime.TryParse(value, out DateTime date))
+        if (DateTime.TryParse(
+            value,
+            out DateTime date))
         {
             return date.ToString("dd MMM yyyy");
         }

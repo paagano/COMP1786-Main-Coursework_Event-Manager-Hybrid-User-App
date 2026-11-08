@@ -168,4 +168,109 @@ public class FirebaseService
 
         return eventsList;
     }
+
+    // ---------------------------------------------------------
+    // GET SESSIONS FOR A SPECIFIC EVENT
+    // ---------------------------------------------------------
+
+    public async Task<List<Dictionary<string, object>>> GetSessionsForEventAsync(
+        long eventId)
+    {
+        var sessionsList =
+            new List<Dictionary<string, object>>();
+
+        LastRetrievedCount = 0;
+        LastError = string.Empty;
+
+        try
+        {
+            // Ensure Firebase authentication.
+            if (!await SignInAnonymouslyAsync())
+            {
+                LastError = string.IsNullOrWhiteSpace(LastError)
+                    ? "Firebase authentication failed."
+                    : LastError;
+
+                return sessionsList;
+            }
+
+            // Retrieve session documents using the typed Firestore model.
+            var snapshot = await CrossFirebaseFirestore.Current
+                .GetCollection("sessions")
+                .GetDocumentsAsync<SessionFirestoreRecord>();
+
+            foreach (var document in snapshot.Documents)
+            {
+                SessionFirestoreRecord record = document.Data;
+
+                if (record == null)
+                    continue;
+
+                // Ignore deleted sessions.
+                if (record.Deleted)
+                    continue;
+
+                // Ignore non-session records.
+                if (!string.IsNullOrWhiteSpace(record.RecordType)
+                    && !string.Equals(
+                        record.RecordType,
+                        "session",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // Only include sessions belonging to the selected event.
+                if (record.EventId != eventId)
+                    continue;
+
+                var data = new Dictionary<string, object>(
+                    StringComparer.OrdinalIgnoreCase)
+                {
+                    ["documentId"] = record.DocumentId,
+                    ["firestoreDocumentId"] = record.DocumentId,
+                    ["localId"] = record.LocalId,
+                    ["id"] = record.LocalId,
+                    ["name"] = record.Name,
+                    ["time"] = record.Time,
+                    ["speaker"] = record.Speaker,
+                    ["room"] = record.Room,
+                    ["type"] = record.Type,
+                    ["description"] = record.Description,
+                    ["eventId"] = record.EventId,
+                    ["eventDocumentId"] = record.EventDocumentId ?? string.Empty,
+                    ["recordType"] = record.RecordType,
+                    ["latitude"] = record.Latitude ?? 0d,
+                    ["longitude"] = record.Longitude ?? 0d,
+                    ["gpsAddress"] = record.GpsAddress,
+                    ["deleted"] = record.Deleted
+                };
+
+                Debug.WriteLine(
+                    $"FIRESTORE SESSION: {record.Name} | " +
+                    $"Event ID: {record.EventId} | " +
+                    $"Time: {record.Time}");
+
+                sessionsList.Add(data);
+            }
+
+            LastRetrievedCount = sessionsList.Count;
+
+            Debug.WriteLine(
+                $"Firestore sessions retrieved for Event ID {eventId}: " +
+                $"{LastRetrievedCount}");
+        }
+        catch (Exception ex)
+        {
+            LastError =
+                $"Loading Firestore sessions failed: {ex.Message}";
+
+            LastRetrievedCount = 0;
+
+            Debug.WriteLine(
+                $"Firestore session retrieval error: {ex}");
+        }
+
+        return sessionsList;
+    }
 }

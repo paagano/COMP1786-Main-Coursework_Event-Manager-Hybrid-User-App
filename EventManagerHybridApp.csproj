@@ -34,43 +34,33 @@
 
 	<!-- MAUI Resources -->
 	<ItemGroup>
-		<MauiIcon Include="Resources\AppIcon\appicon.svg"
-			ForegroundFile="Resources\AppIcon\appiconfg.svg"
-			Color="#512BD4" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
 
-		<MauiSplashScreen Include="Resources\Splash\splash.svg"
-			Color="#512BD4"
-			BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
 
 		<MauiImage Include="Resources\Images\*" />
 
-		<MauiImage Update="Resources\Images\dotnet_bot.png"
-			Resize="True"
-			BaseSize="300,185" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
 
 		<MauiFont Include="Resources\Fonts\*" />
 
-		<MauiAsset Include="Resources\Raw\**"
-			LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<!-- NuGet Packages -->
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Maui.Controls"
-			Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug"
-			Version="10.0.0" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 
 		<!-- Firebase -->
-		<PackageReference Include="Plugin.Firebase.Core"
-			Version="4.2.0" />
+		<PackageReference Include="Plugin.Firebase.Core" Version="4.2.0" />
 
-		<PackageReference Include="Plugin.Firebase.Auth"
-			Version="5.0.1" />
+		<PackageReference Include="Plugin.Firebase.Auth" Version="5.0.1" />
 
-		<PackageReference Include="Plugin.Firebase.Firestore"
-			Version="4.0.0" />
+		<PackageReference Include="Plugin.Firebase.Firestore" Version="4.0.0" />
+
+		<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
 	</ItemGroup>
 
 	<!-- Firebase Android Configuration -->

@@ -1,14 +1,90 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <Shell
     x:Class="EventManagerHybridApp.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:EventManagerHybridApp"
-    Title="EventManagerHybridApp">
+    xmlns:views="clr-namespace:EventManagerHybridApp.Views"
+    Shell.FlyoutBehavior="Disabled">
 
-    <ShellContent
-        Title="Home"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
+	<!-- APPLICATION TITLE AND COLLAPSIBLE ONLINE/OFFLINE STATUS -->
+	<Shell.TitleView>
+		<Grid ColumnDefinitions="*,Auto" Padding="8,0" ColumnSpacing="8">
+
+			<!-- Application Title -->
+			<Label
+                Text="Event Manager"
+                FontSize="16"
+                FontAttributes="Bold"
+                VerticalOptions="Center"
+                TextColor="{AppThemeBinding Light=Black, Dark=White}" />
+
+			<!-- Status indicator and expand/minimize control -->
+			<Border
+                x:Name="OfflineBanner"
+                Grid.Column="1"
+                BackgroundColor="#047857"
+                Padding="8,4"
+                StrokeThickness="0"
+                IsVisible="True"
+                VerticalOptions="Center">
+
+				<Border.StrokeShape>
+					<RoundRectangle CornerRadius="6" />
+				</Border.StrokeShape>
+
+				<Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6">
+
+					<!-- Current mode/connectivity message -->
+					<Label
+                        x:Name="OfflineBannerLabel"
+                        Text="ONLINE"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        TextColor="White"
+                        VerticalOptions="Center"
+                        IsVisible="False" />
+
+					<!-- Operating mode switch -->
+					<Button
+                        x:Name="SwitchModeButton"
+                        Grid.Column="1"
+                        Text="Switch Offline"
+                        FontSize="10"
+                        Padding="7,3"
+                        HeightRequest="28"
+                        MinimumHeightRequest="28"
+                        TextColor="White"
+                        BackgroundColor="#065F46"
+                        Clicked="OnSwitchModeClicked"
+                        IsVisible="False" />
+
+					<!-- Minimize / maximize -->
+					<Button
+                        x:Name="BannerToggleButton"
+                        Grid.Column="2"
+                        Text="›"
+                        FontSize="20"
+                        FontAttributes="Bold"
+                        Padding="4,0"
+                        WidthRequest="28"
+                        HeightRequest="28"
+                        MinimumWidthRequest="28"
+                        MinimumHeightRequest="28"
+                        TextColor="White"
+                        BackgroundColor="Transparent"
+                        Clicked="OnBannerToggleClicked"
+                        SemanticProperties.Description="Expand status banner" />
+
+				</Grid>
+			</Border>
+		</Grid>
+	</Shell.TitleView>
+
+	<!-- MAIN APPLICATION -->
+	<ShellContent
+        Title="Events"
+        Route="MainPage"
+        ContentTemplate="{DataTemplate local:MainPage}" />
 
 </Shell>

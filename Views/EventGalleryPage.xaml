@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    x:Class="EventManagerHybridApp.Views.EventGalleryPage"
+    Title="Event Photos"
+    BackgroundColor="#F8FAFC">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Gallery Header -->
+        <Grid
+            Padding="20,16"
+            ColumnDefinitions="*,Auto"
+            BackgroundColor="White">
+
+            <VerticalStackLayout Spacing="4">
+                <Label
+                    x:Name="GalleryTitleLabel"
+                    Text="Event Photos"
+                    FontSize="23"
+                    FontAttributes="Bold"
+                    TextColor="#1E293B"/>
+
+                <Label
+                    x:Name="PhotoCountLabel"
+                    Text="Loading photos..."
+                    FontSize="13"
+                    TextColor="#64748B"/>
+            </VerticalStackLayout>
+
+            <Button
+                Grid.Column="1"
+                Text="↻"
+                FontSize="24"
+                BackgroundColor="#EFF6FF"
+                TextColor="#2563EB"
+                CornerRadius="12"
+                WidthRequest="48"
+                HeightRequest="48"
+                Clicked="OnRefreshClicked"/>
+        </Grid>
+
+        <!-- Gallery Content -->
+        <Grid Grid.Row="1">
+
+            <!-- Photos -->
+            <CollectionView
+                x:Name="PhotosCollectionView"
+                ItemsSource="{Binding Photos}"
+                SelectionMode="None"
+                Margin="12">
+
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout
+                        Orientation="Vertical"
+                        Span="2"
+                        HorizontalItemSpacing="10"
+                        VerticalItemSpacing="10"/>
+                </CollectionView.ItemsLayout>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border
+                            BackgroundColor="White"
+                            Stroke="#E2E8F0"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 14"
+                            Padding="0">
+
+                            <Grid HeightRequest="175">
+
+                                <Image
+                                    Source="{Binding ImageUrl}"
+                                    Aspect="AspectFill"/>
+
+                                <Grid
+                                    BackgroundColor="#22000000"
+                                    VerticalOptions="End"
+                                    Padding="8">
+
+                                    <Label
+                                        Text="{Binding PhotoName}"
+                                        FontSize="11"
+                                        TextColor="White"
+                                        LineBreakMode="TailTruncation"
+                                        MaxLines="1"/>
+                                </Grid>
+
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Tapped="OnPhotoTapped"/>
+                                </Grid.GestureRecognizers>
+
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <!-- Loading -->
+            <VerticalStackLayout
+                x:Name="LoadingLayout"
+                IsVisible="False"
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                Spacing="12">
+
+                <ActivityIndicator
+                    IsRunning="True"
+                    Color="#2563EB"
+                    WidthRequest="45"
+                    HeightRequest="45"/>
+
+                <Label
+                    Text="Loading event photos..."
+                    TextColor="#64748B"/>
+            </VerticalStackLayout>
+
+            <!-- Empty State -->
+            <VerticalStackLayout
+                x:Name="EmptyLayout"
+                IsVisible="False"
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                Spacing="12"
+                Padding="30">
+
+                <Label
+                    Text="📷"
+                    FontSize="55"
+                    HorizontalTextAlignment="Center"/>
+
+                <Label
+                    Text="No Photos Yet"
+                    FontSize="20"
+                    FontAttributes="Bold"
+                    TextColor="#1E293B"
+                    HorizontalTextAlignment="Center"/>
+
+                <Label
+                    Text="Photos uploaded for this event will appear here."
+                    FontSize="14"
+                    TextColor="#64748B"
+                    HorizontalTextAlignment="Center"/>
+
+                <Button
+                    Text="Refresh Gallery"
+                    Clicked="OnRefreshClicked"
+                    BackgroundColor="#2563EB"
+                    TextColor="White"
+                    CornerRadius="12"/>
+            </VerticalStackLayout>
+
+        </Grid>
+    </Grid>
+
+</ContentPage>
