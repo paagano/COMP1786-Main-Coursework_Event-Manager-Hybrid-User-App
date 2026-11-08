@@ -5,37 +5,58 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:EventManagerHybridApp"
     xmlns:views="clr-namespace:EventManagerHybridApp.Views"
-    Shell.FlyoutBehavior="Disabled">
+    Shell.FlyoutBehavior="Disabled"
+    Shell.BackgroundColor="#24364B"
+    Shell.ForegroundColor="White"
+    Shell.TitleColor="White">
 
-	<!-- APPLICATION TITLE AND COLLAPSIBLE ONLINE/OFFLINE STATUS -->
+	<!-- PROFESSIONAL APPLICATION HEADER + COLLAPSIBLE NETWORK STATUS -->
 	<Shell.TitleView>
-		<Grid ColumnDefinitions="*,Auto" Padding="8,0" ColumnSpacing="8">
+		<Grid
+            BackgroundColor="#24364B"
+            Padding="12,0"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="12">
 
-			<!-- Application Title -->
-			<Label
-                Text="Event Manager"
-                FontSize="16"
-                FontAttributes="Bold"
-                VerticalOptions="Center"
-                TextColor="{AppThemeBinding Light=Black, Dark=White}" />
+			<!-- App identity -->
+			<HorizontalStackLayout
+                Grid.Column="0"
+                Spacing="9"
+                VerticalOptions="Center">
+				<Label
+                    Text="◉"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    TextColor="#67D6B3"
+                    VerticalOptions="Center"/>
+				<Label
+					Text="Network Monitor..."
+					FontSize="12"
+					TextColor="Green"
+					VerticalOptions="Center"/>
+			</HorizontalStackLayout>
 
-			<!-- Status indicator and expand/minimize control -->
+			<!-- Status panel and expand/collapse control -->
 			<Border
                 x:Name="OfflineBanner"
                 Grid.Column="1"
-                BackgroundColor="#047857"
-                Padding="8,4"
-                StrokeThickness="0"
+                BackgroundColor="#087F6E"
+                Padding="10,5"
+                Stroke="#159782"
+                StrokeThickness="1"
                 IsVisible="True"
                 VerticalOptions="Center">
 
 				<Border.StrokeShape>
-					<RoundRectangle CornerRadius="6" />
+					<RoundRectangle CornerRadius="10"/>
 				</Border.StrokeShape>
 
-				<Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="6">
+				<Grid
+                    ColumnDefinitions="Auto,Auto,Auto"
+                    ColumnSpacing="8"
+                    VerticalOptions="Center">
 
-					<!-- Current mode/connectivity message -->
+					<!-- Current operating/connectivity status -->
 					<Label
                         x:Name="OfflineBannerLabel"
                         Text="ONLINE"
@@ -43,38 +64,41 @@
                         FontAttributes="Bold"
                         TextColor="White"
                         VerticalOptions="Center"
-                        IsVisible="False" />
+                        IsVisible="False"/>
 
-					<!-- Operating mode switch -->
+					<!-- Existing Online/Offline mode action -->
 					<Button
                         x:Name="SwitchModeButton"
                         Grid.Column="1"
-                        Text="Switch Offline"
-                        FontSize="10"
-                        Padding="7,3"
-                        HeightRequest="28"
-                        MinimumHeightRequest="28"
+                        Text="Switch to Offline"
+                        FontSize="11"
+                        FontAttributes="Bold"
+                        Padding="10,4"
+                        HeightRequest="30"
+                        MinimumHeightRequest="30"
                         TextColor="White"
-                        BackgroundColor="#065F46"
+                        BackgroundColor="#066657"
+                        CornerRadius="8"
                         Clicked="OnSwitchModeClicked"
-                        IsVisible="False" />
+                        IsVisible="False"/>
 
-					<!-- Minimize / maximize -->
+					<!-- Existing banner expand/minimize control -->
 					<Button
                         x:Name="BannerToggleButton"
                         Grid.Column="2"
                         Text="›"
                         FontSize="20"
                         FontAttributes="Bold"
-                        Padding="4,0"
-                        WidthRequest="28"
-                        HeightRequest="28"
-                        MinimumWidthRequest="28"
-                        MinimumHeightRequest="28"
+                        Padding="0"
+                        WidthRequest="30"
+                        HeightRequest="30"
+                        MinimumWidthRequest="30"
+                        MinimumHeightRequest="30"
+                        CornerRadius="8"
                         TextColor="White"
-                        BackgroundColor="Transparent"
+                        BackgroundColor="#159782"
                         Clicked="OnBannerToggleClicked"
-                        SemanticProperties.Description="Expand status banner" />
+                        SemanticProperties.Description="Expand status banner"/>
 
 				</Grid>
 			</Border>

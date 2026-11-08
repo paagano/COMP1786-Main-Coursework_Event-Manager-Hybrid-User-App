@@ -5,285 +5,190 @@
     x:Class="EventManagerHybridApp.MainPage"
     Title="Events">
 
-	<Grid RowDefinitions="*,Auto">
+	<!-- Three fixed/scrolling zones: compact header, events toolbar, cards, bottom nav -->
+	<Grid RowDefinitions="Auto,Auto,*,Auto">
 
-		<!-- Main Dashboard Content -->
-		<ScrollView Grid.Row="0">
-
-			<VerticalStackLayout Padding="22,20" Spacing="20">
-
-				<!-- Header -->
-				<VerticalStackLayout Spacing="5">
+		<!-- FIXED dashboard header: title always visible; only expanded content collapses -->
+		<Border Grid.Row="0"
+                BackgroundColor="White"
+                Stroke="{StaticResource Border}"
+                StrokeThickness="0"
+                Padding="18,12">
+			<VerticalStackLayout Spacing="10">
+				<Grid ColumnDefinitions="*,Auto">
 					<Label Text="EVENT MANAGER - User App"
-                           FontSize="24"
+                           FontSize="17"
                            FontAttributes="Bold"
-                           TextColor="{StaticResource Primary}" />
+                           TextColor="{StaticResource Primary}"
+                           VerticalOptions="Center"/>
+					<Button x:Name="DashboardHeaderToggle"
+                            Grid.Column="1"
+                            Text="⌃"
+                            FontSize="18"
+                            WidthRequest="42"
+                            HeightRequest="38"
+                            Padding="0"
+                            CornerRadius="12"
+                            BackgroundColor="{StaticResource PrimaryLight}"
+                            TextColor="{StaticResource Primary}"
+                            Clicked="OnDashboardHeaderToggleClicked"/>
+				</Grid>
 
-					<Label Text="Discover and conviniently manage your events"
+				<VerticalStackLayout x:Name="DashboardExpandedContent" Spacing="16">
+					<Label Text="Discover and conveniently manage your events"
                            FontSize="14"
-                           TextColor="{StaticResource TextSecondary}" />
-
+                           TextColor="{StaticResource TextSecondary}"/>
 					<Label Text="Welcome back!"
                            FontSize="18"
                            FontAttributes="Bold"
-                           TextColor="{StaticResource TextPrimary}"
-                           Margin="0,12,0,0"/>
-				</VerticalStackLayout>
+                           TextColor="{StaticResource TextPrimary}"/>
 
-				<!-- Events Summary -->
-				<Border Style="{StaticResource CardStyle}">
-					<Grid ColumnDefinitions="*,Auto"
-                          RowDefinitions="Auto,Auto,Auto">
-
-						<VerticalStackLayout Grid.Row="0"
-                                           Grid.Column="0"
-                                           Spacing="6">
-
-							<Label Text="AVAILABLE EVENTS"
-                                   FontSize="12"
-                                   FontAttributes="Bold"
-                                   TextColor="{StaticResource TextSecondary}"/>
-
-							<Label x:Name="TotalEventsLabel"
-                                   Text="0"
-                                   FontSize="36"
-                                   FontAttributes="Bold"
-                                   TextColor="{StaticResource Primary}"/>
-
-							<Label Text="Discover what's happening"
-                                   FontSize="13"
-                                   TextColor="{StaticResource TextSecondary}"/>
-						</VerticalStackLayout>
-
-						<Border Grid.Column="1"
-                               WidthRequest="52"
-                               HeightRequest="52"
-                               BackgroundColor="{StaticResource PrimaryLight}"
-                               StrokeThickness="0"
-                               VerticalOptions="Center">
-
-							<Border.StrokeShape>
-								<RoundRectangle CornerRadius="15"/>
-							</Border.StrokeShape>
-
-							<Label Text="&#x1F4C5;"
-                                   FontSize="24"
-                                   HorizontalOptions="Center"
-                                   VerticalOptions="Center"/>
-						</Border>
-
-						<BoxView Grid.Row="1"
-                                 Grid.ColumnSpan="2"
-                                 HeightRequest="1"
-                                 Color="{StaticResource Border}"
-                                 Margin="0,16"/>
-
-						<Grid Grid.Row="2"
-                              Grid.ColumnSpan="2"
-                              ColumnDefinitions="*,*,*"
-                              Margin="0,8,0,0">
-
-							<VerticalStackLayout Spacing="4">
-								<Label Text="Upcoming"
-                                       FontSize="12"
-                                       TextColor="{StaticResource TextSecondary}"/>
-								<Label x:Name="UpcomingEventsLabel" Text="0"
-                                       FontSize="20"
-                                       FontAttributes="Bold"
-                                       TextColor="{StaticResource Primary}"/>
-							</VerticalStackLayout>
-
-							<VerticalStackLayout Grid.Column="1"
-                                               Spacing="4">
-								<Label Text="My Events"
-                                       FontSize="12"
-                                       TextColor="{StaticResource TextSecondary}"/>
-								<Label x:Name="MyEventsLabel" Text="0"
-                                       FontSize="20"
-                                       FontAttributes="Bold"
-                                       TextColor="{StaticResource Secondary}"/>
-							</VerticalStackLayout>
-
-							<VerticalStackLayout Grid.Column="2"
-                                               Spacing="4">
-								<Label Text="Favourites"
-                                       FontSize="12"
-                                       TextColor="{StaticResource TextSecondary}"/>
-								<Label x:Name="FavoritesCountLabel" Text="0"
-                                       FontSize="20"
-                                       FontAttributes="Bold"
-                                       TextColor="{StaticResource Warning}"/>
-							</VerticalStackLayout>
-
-						</Grid>
-
-					</Grid>
-				</Border>
-
-				<!-- Search -->
-				<Border BackgroundColor="White"
-                        Stroke="{StaticResource Border}"
-                        StrokeThickness="1"
-                        Padding="14,4"
-                        StrokeShape="RoundRectangle 14">
-
-					<Grid ColumnDefinitions="Auto,*">
-
-						<Label Text="&#x1F50D;"
-                               FontSize="18"
-                               VerticalOptions="Center"
-                               Margin="0,0,10,0"/>
-
-						<Entry x:Name="SearchEntry"
-                               Grid.Column="1"
-                               Placeholder="Search events..."
-                               TextColor="{StaticResource TextPrimary}"
-                               PlaceholderColor="{StaticResource TextMuted}"
-                               ClearButtonVisibility="WhileEditing"
-                               ReturnType="Search"
-                               TextChanged="OnSearchTextChanged"/>
-
-					</Grid>
-				</Border>
-
-				<!-- Quick Actions -->
-				<Grid ColumnDefinitions="*,*"
-                      ColumnSpacing="12">
-
-					<Button x:Name="FavoritesButton" Text="&#x2665;  My Favourites"
-                            Grid.Column="0"
-                            Style="{StaticResource PrimaryButtonStyle}"
-                            FontSize="13"
-                            Clicked="OnFavouritesClicked"/>
-
-					<Button Text="&#x21BB;  Refresh"
-                            Grid.Column="1"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            FontSize="13"
-                            Clicked="OnRefreshClicked"/>
-
-				</Grid>
-
-				<!-- Events Section Header -->
-				<Grid ColumnDefinitions="*,Auto"
-                      Margin="0,4,0,0">
-
-					<Label x:Name="EventsSectionTitle" Text="All Events"
-                           Style="{StaticResource HeadingStyle}"
-                           VerticalOptions="Center"/>
-
-					<Label x:Name="EventsCountLabel"
-                           Text="0 events"
-                           Grid.Column="1"
-                           FontSize="13"
-                           TextColor="{StaticResource TextSecondary}"
-                           VerticalOptions="Center"/>
-
-				</Grid>
-
-				<!-- Events List -->
-				<VerticalStackLayout x:Name="EventsContainer"
-                                     Spacing="12">
-
-					<!-- Placeholder Event -->
 					<Border Style="{StaticResource CardStyle}">
-						<VerticalStackLayout Spacing="10">
-
-							<Border BackgroundColor="{StaticResource PrimaryLight}"
-                                    HeightRequest="150"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 12">
-
-								<VerticalStackLayout HorizontalOptions="Center"
-                                                       VerticalOptions="Center"
-                                                       Spacing="8">
-
-									<Label Text="&#x1F4C5;"
-                                           FontSize="42"
-                                           HorizontalOptions="Center"/>
-
-									<Label Text="Event image"
-                                           FontSize="13"
-                                           TextColor="{StaticResource Primary}"
-                                           HorizontalOptions="Center"/>
-
-								</VerticalStackLayout>
-
+						<Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+							<VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="6">
+								<Label Text="AVAILABLE EVENTS" FontSize="12" FontAttributes="Bold"
+                                       TextColor="{StaticResource TextSecondary}"/>
+								<Label x:Name="TotalEventsLabel" Text="0" FontSize="36"
+                                       FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+								<Label Text="Discover what's happening" FontSize="13"
+                                       TextColor="{StaticResource TextSecondary}"/>
+							</VerticalStackLayout>
+							<Border Grid.Column="1" WidthRequest="52" HeightRequest="52"
+                                    BackgroundColor="{StaticResource PrimaryLight}" StrokeThickness="0"
+                                    VerticalOptions="Center">
+								<Border.StrokeShape>
+									<RoundRectangle CornerRadius="15"/>
+								</Border.StrokeShape>
+								<Label Text="📅" FontSize="24" HorizontalOptions="Center" VerticalOptions="Center"/>
 							</Border>
-
-							<Label Text="Your events will appear here"
-                                   FontSize="16"
-                                   FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}"/>
-
-							<Label Text="Connect to the cloud to discover available events."
-                                   FontSize="13"
-                                   TextColor="{StaticResource TextSecondary}"/>
-
-						</VerticalStackLayout>
+							<BoxView Grid.Row="1" Grid.ColumnSpan="2" HeightRequest="1"
+                                     Color="{StaticResource Border}" Margin="0,16"/>
+							<Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*" Margin="0,8,0,0">
+								<VerticalStackLayout Spacing="4">
+									<Label Text="Upcoming" FontSize="12" TextColor="{StaticResource TextSecondary}"/>
+									<Label x:Name="UpcomingEventsLabel" Text="0" FontSize="20"
+                                           FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+								</VerticalStackLayout>
+								<VerticalStackLayout Grid.Column="1" Spacing="4">
+									<Label Text="My Events" FontSize="12" TextColor="{StaticResource TextSecondary}"/>
+									<Label x:Name="MyEventsLabel" Text="0" FontSize="20"
+                                           FontAttributes="Bold" TextColor="{StaticResource Secondary}"/>
+								</VerticalStackLayout>
+								<VerticalStackLayout Grid.Column="2" Spacing="4">
+									<Label Text="Favourites" FontSize="12" TextColor="{StaticResource TextSecondary}"/>
+									<Label x:Name="FavoritesCountLabel" Text="0" FontSize="20"
+                                           FontAttributes="Bold" TextColor="{StaticResource Warning}"/>
+								</VerticalStackLayout>
+							</Grid>
+						</Grid>
 					</Border>
 
+					<!-- Search -->
+					<Border BackgroundColor="White" Stroke="{StaticResource Border}" StrokeThickness="1"
+                            Padding="14,4" StrokeShape="RoundRectangle 14">
+						<Grid ColumnDefinitions="Auto,*">
+							<Label Text="🔍" FontSize="18" VerticalOptions="Center" Margin="0,0,10,0"/>
+							<Entry x:Name="SearchEntry" Grid.Column="1"
+                                   Placeholder="Search events..."
+                                   TextColor="{StaticResource TextPrimary}"
+                                   PlaceholderColor="{StaticResource TextMuted}"
+                                   ClearButtonVisibility="WhileEditing"
+                                   ReturnType="Search"
+                                   TextChanged="OnSearchTextChanged"
+                                   BackgroundColor="Transparent"
+                                   HeightRequest="44"/>
+						</Grid>
+					</Border>
+
+					<!-- Quick actions -->
+					<Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+						<Button x:Name="FavoritesButton" Text="♥  My Favourites" Grid.Column="0"
+                                Style="{StaticResource PrimaryButtonStyle}" FontSize="13"
+                                Clicked="OnFavouritesClicked"/>
+						<Button x:Name="RefreshButton"
+                                Text="↻  Refresh"
+                                Grid.Column="1"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                FontSize="13"
+                                Clicked="OnRefreshClicked"/>
+					</Grid>
 				</VerticalStackLayout>
-
 			</VerticalStackLayout>
+		</Border>
 
+		<!-- FIXED EVENTS TOOLBAR: stays visible even when dashboard content is collapsed -->
+		<Border Grid.Row="1"
+                BackgroundColor="White"
+                Stroke="{StaticResource Border}"
+                StrokeThickness="0"
+                Padding="22,10">
+			<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+				<Label x:Name="EventsSectionTitle"
+                       Text="All Events"
+                       Style="{StaticResource HeadingStyle}"
+                       VerticalOptions="Center"/>
+				<Label x:Name="EventsCountLabel"
+                       Text="0 events"
+                       Grid.Column="1"
+                       FontSize="13"
+                       TextColor="{StaticResource TextSecondary}"
+                       VerticalOptions="Center"/>
+				<Button x:Name="ExpandCollapseAllButton"
+                        Grid.Column="2"
+                        Text="Expand All"
+                        FontSize="12"
+                        Padding="12,6"
+                        HeightRequest="36"
+                        CornerRadius="10"
+                        BackgroundColor="{StaticResource PrimaryLight}"
+                        TextColor="{StaticResource Primary}"
+                        Clicked="OnExpandCollapseAllClicked"/>
+			</Grid>
+		</Border>
+
+		<!-- SCROLLABLE EVENT CARDS ONLY -->
+		<ScrollView Grid.Row="2">
+			<VerticalStackLayout Padding="22,16" Spacing="16">
+				<VerticalStackLayout x:Name="EventsContainer" Spacing="12">
+					<!-- Initial placeholder -->
+					<Border Style="{StaticResource CardStyle}">
+						<VerticalStackLayout Spacing="10">
+							<Border BackgroundColor="{StaticResource PrimaryLight}" HeightRequest="150"
+                                    StrokeThickness="0" StrokeShape="RoundRectangle 12">
+								<VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
+									<Label Text="📅" FontSize="42" HorizontalOptions="Center"/>
+									<Label Text="Event image" FontSize="13" TextColor="{StaticResource Primary}"
+                                           HorizontalOptions="Center"/>
+								</VerticalStackLayout>
+							</Border>
+							<Label Text="Your events will appear here" FontSize="16" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}"/>
+							<Label Text="Connect to the cloud to discover available events."
+                                   FontSize="13" TextColor="{StaticResource TextSecondary}"/>
+						</VerticalStackLayout>
+					</Border>
+				</VerticalStackLayout>
+			</VerticalStackLayout>
 		</ScrollView>
 
-		<!-- Bottom Navigation -->
-		<Grid Grid.Row="1"
-              BackgroundColor="White"
-              Padding="8,10"
-              ColumnDefinitions="*,*,*"
-              HeightRequest="72">
-
-			<VerticalStackLayout Grid.Column="0"
-                                   Spacing="4"
-                                   HorizontalOptions="Center">
-
-				<Label Text="&#x1F3E0;"
-                       FontSize="20"
-                       HorizontalOptions="Center"/>
-
-				<Label Text="Home"
-                       FontSize="11"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource Primary}"
-                       HorizontalOptions="Center"/>
-
+		<!-- Fixed bottom navigation -->
+		<Grid Grid.Row="3" BackgroundColor="White" Padding="8,10"
+              ColumnDefinitions="*,*,*" HeightRequest="72">
+			<VerticalStackLayout Grid.Column="0" Spacing="4" HorizontalOptions="Center">
+				<Label Text="🏠" FontSize="20" HorizontalOptions="Center"/>
+				<Label Text="Home" FontSize="11" FontAttributes="Bold"
+                       TextColor="{StaticResource Primary}" HorizontalOptions="Center"/>
 			</VerticalStackLayout>
-
-			<VerticalStackLayout Grid.Column="1"
-                                   Spacing="4"
-                                   HorizontalOptions="Center">
-
-				<Label Text="&#x1F4C5;"
-                       FontSize="20"
+			<VerticalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="Center">
+				<Label Text="📅" FontSize="20" HorizontalOptions="Center"/>
+				<Label Text="Events" FontSize="11" TextColor="{StaticResource TextSecondary}"
                        HorizontalOptions="Center"/>
-
-				<Label Text="Events"
-                       FontSize="11"
-                       TextColor="{StaticResource TextSecondary}"
-                       HorizontalOptions="Center"/>
-
 			</VerticalStackLayout>
-
-			<VerticalStackLayout Grid.Column="2"
-                                   Spacing="4"
-                                   HorizontalOptions="Center">
-
-				<Label Text="&#x1F464;"
-                       FontSize="20"
+			<VerticalStackLayout Grid.Column="2" Spacing="4" HorizontalOptions="Center">
+				<Label Text="👤" FontSize="20" HorizontalOptions="Center"/>
+				<Label Text="Profile" FontSize="11" TextColor="{StaticResource TextSecondary}"
                        HorizontalOptions="Center"/>
-
-				<Label Text="Profile"
-                       FontSize="11"
-                       TextColor="{StaticResource TextSecondary}"
-                       HorizontalOptions="Center"/>
-
 			</VerticalStackLayout>
-
 		</Grid>
-
 	</Grid>
-
 </ContentPage>

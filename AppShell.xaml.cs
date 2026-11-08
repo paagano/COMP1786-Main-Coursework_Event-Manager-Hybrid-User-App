@@ -362,7 +362,7 @@ public partial class AppShell : Shell
                     : "ONLINE — Internet unavailable");
 
             SwitchModeButton.Text =
-                offline ? "Switch Online" : "Switch Offline";
+                offline ? "Switch to Online" : "Switch to Offline";
 
             SwitchModeButton.BackgroundColor = offline
                 ? Color.FromArgb("#7F1D1D")

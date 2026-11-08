@@ -32,6 +32,10 @@ public partial class MainPage : ContentPage
     private bool _isNavigatingToEventDetails;
     private bool _isDisposed;
     private bool _showFavoritesOnly;
+    private bool _dashboardHeaderExpanded = true;
+    private Color? _refreshButtonOriginalColor;
+    private bool _isRefreshButtonBusy;
+    private readonly List<(View Content, Button Toggle)> _eventCardToggles = new();
 
     public MainPage()
     {
@@ -414,6 +418,41 @@ public partial class MainPage : ContentPage
     }
 
     // ---------------------------------------------------------
+    // COLLAPSIBLE DASHBOARD HEADER
+    // ---------------------------------------------------------
+
+    private void OnDashboardHeaderToggleClicked(object? sender, EventArgs e)
+    {
+        _dashboardHeaderExpanded = !_dashboardHeaderExpanded;
+        DashboardExpandedContent.IsVisible = _dashboardHeaderExpanded;
+        DashboardHeaderToggle.Text = _dashboardHeaderExpanded ? "⌃" : "⌄";
+    }
+
+    // ---------------------------------------------------------
+    // EXPAND / COLLAPSE ALL EVENT CARDS
+    // ---------------------------------------------------------
+
+    private void OnExpandCollapseAllClicked(object? sender, EventArgs e)
+    {
+        bool expand = _eventCardToggles.Any(item => !item.Content.IsVisible);
+        foreach (var item in _eventCardToggles)
+        {
+            item.Content.IsVisible = expand;
+            item.Toggle.Text = expand ? "⌃" : "⌄";
+        }
+
+        UpdateExpandCollapseAllButton();
+    }
+
+    private void UpdateExpandCollapseAllButton()
+    {
+        bool allExpanded = _eventCardToggles.Count > 0 &&
+                           _eventCardToggles.All(item => item.Content.IsVisible);
+        ExpandCollapseAllButton.Text = allExpanded ? "Collapse All" : "Expand All";
+        ExpandCollapseAllButton.IsEnabled = _eventCardToggles.Count > 0;
+    }
+
+    // ---------------------------------------------------------
     // DISPLAY EVENT CARDS
     // ---------------------------------------------------------
 
@@ -421,6 +460,8 @@ public partial class MainPage : ContentPage
         List<Dictionary<string, object>> events)
     {
         EventsContainer.Children.Clear();
+        _eventCardToggles.Clear();
+        UpdateExpandCollapseAllButton();
 
         if (events == null || events.Count == 0)
         {
@@ -555,6 +596,48 @@ public partial class MainPage : ContentPage
             Spacing = 12
         };
 
+        // Card summary row is always visible; details expand below it.
+        var cardHeader = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitionCollection
+            {
+                new ColumnDefinition { Width = GridLength.Star },
+                new ColumnDefinition { Width = GridLength.Auto }
+            },
+            ColumnSpacing = 8
+        };
+        var summaryLabel = new Label
+        {
+            Text = name,
+            FontSize = 17,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Color.FromArgb("#1E293B"),
+            VerticalOptions = LayoutOptions.Center
+        };
+        var cardToggle = new Button
+        {
+            Text = "⌄",
+            FontSize = 17,
+            WidthRequest = 38,
+            HeightRequest = 36,
+            Padding = 0,
+            CornerRadius = 10,
+            BackgroundColor = Color.FromArgb("#DBEAFE"),
+            TextColor = Color.FromArgb("#2563EB")
+        };
+        cardHeader.Add(summaryLabel, 0, 0);
+        cardHeader.Add(cardToggle, 1, 0);
+        layout.Children.Add(cardHeader);
+
+        var detailsLayout = new VerticalStackLayout { Spacing = 12, IsVisible = false };
+        cardToggle.Clicked += (sender, e) =>
+        {
+            detailsLayout.IsVisible = !detailsLayout.IsVisible;
+            cardToggle.Text = detailsLayout.IsVisible ? "⌃" : "⌄";
+            UpdateExpandCollapseAllButton();
+        };
+        _eventCardToggles.Add((detailsLayout, cardToggle));
+
         // -----------------------------------------------------
         // EVENT BANNER
         // -----------------------------------------------------
@@ -579,13 +662,13 @@ public partial class MainPage : ContentPage
             VerticalOptions = LayoutOptions.Center
         };
 
-        layout.Children.Add(banner);
+        detailsLayout.Children.Add(banner);
 
         // -----------------------------------------------------
         // EVENT NAME
         // -----------------------------------------------------
 
-        layout.Children.Add(new Label
+        detailsLayout.Children.Add(new Label
         {
             Text = name,
             FontSize = 18,
@@ -597,7 +680,7 @@ public partial class MainPage : ContentPage
         // DESCRIPTION
         // -----------------------------------------------------
 
-        layout.Children.Add(new Label
+        detailsLayout.Children.Add(new Label
         {
             Text = description,
             FontSize = 13,
@@ -609,20 +692,20 @@ public partial class MainPage : ContentPage
         // EVENT INFORMATION
         // -----------------------------------------------------
 
-        layout.Children.Add(
+        detailsLayout.Children.Add(
             CreateInfoLabel($"📅  {date}"));
 
-        layout.Children.Add(
+        detailsLayout.Children.Add(
             CreateInfoLabel($"📍  {location}"));
 
-        layout.Children.Add(
+        detailsLayout.Children.Add(
             CreateInfoLabel($"👤  {organiser}"));
 
         // -----------------------------------------------------
         // EVENT STATUS
         // -----------------------------------------------------
 
-        layout.Children.Add(new Label
+        detailsLayout.Children.Add(new Label
         {
             Text = $"Status: {status}",
             FontSize = 12,
@@ -652,7 +735,7 @@ public partial class MainPage : ContentPage
             await ToggleFavoriteAsync(eventData, favoriteButton);
         };
 
-        layout.Children.Add(favoriteButton);
+        detailsLayout.Children.Add(favoriteButton);
 
         // -----------------------------------------------------
         // VIEW DETAILS BUTTON
@@ -679,23 +762,14 @@ public partial class MainPage : ContentPage
             await OpenEventDetailsAsync(eventData);
         };
 
-        layout.Children.Add(viewDetailsButton);
+        detailsLayout.Children.Add(viewDetailsButton);
 
+        layout.Children.Add(detailsLayout);
         card.Content = layout;
+        UpdateExpandCollapseAllButton();
 
         // -----------------------------------------------------
-        // EXISTING CARD TAP NAVIGATION — PRESERVED
-        // -----------------------------------------------------
-
-        var tapGesture = new TapGestureRecognizer();
-
-        tapGesture.Tapped += async (sender, e) =>
-        {
-            await OpenEventDetailsAsync(eventData);
-        };
-
-        card.GestureRecognizers.Add(tapGesture);
-
+        // Navigation is intentionally performed by the explicit View Details button.
         return card;
     }
 
@@ -839,7 +913,7 @@ public partial class MainPage : ContentPage
 
         EventsSectionTitle.Text = _showFavoritesOnly
             ? "My Favourite Events"
-            : "Upcoming Events";
+            : "All Events";
 
         var displayedEvents = GetDisplayedEvents();
         EventsCountLabel.Text =
@@ -927,12 +1001,28 @@ public partial class MainPage : ContentPage
         object? sender,
         EventArgs e)
     {
-        if (_isLoading)
+        if (_isLoading || _isRefreshButtonBusy)
             return;
 
-        _eventsLoaded = false;
+        _isRefreshButtonBusy = true;
+        _refreshButtonOriginalColor ??= RefreshButton.BackgroundColor;
 
-        await LoadEventsAsync();
+        RefreshButton.BackgroundColor = Color.FromArgb("#87CEEB");
+        RefreshButton.Text = "↻  Refreshing...";
+        RefreshButton.IsEnabled = false;
+
+        try
+        {
+            _eventsLoaded = false;
+            await LoadEventsAsync();
+        }
+        finally
+        {
+            RefreshButton.BackgroundColor = _refreshButtonOriginalColor ?? Colors.Transparent;
+            RefreshButton.Text = "↻  Refresh";
+            RefreshButton.IsEnabled = true;
+            _isRefreshButtonBusy = false;
+        }
     }
 
     // ---------------------------------------------------------
