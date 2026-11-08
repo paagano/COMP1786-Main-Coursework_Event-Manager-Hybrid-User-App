@@ -29,6 +29,7 @@ public class SessionRepository
     public async Task<List<LocalSession>> GetLocalSessionsAsync()
     {
         await _database.InitializeAsync();
+
         return await _database.GetAllSessionsAsync();
     }
 
@@ -36,6 +37,7 @@ public class SessionRepository
         long eventId)
     {
         await _database.InitializeAsync();
+
         return await _database.GetSessionsForEventAsync(eventId);
     }
 
@@ -43,6 +45,7 @@ public class SessionRepository
         long sessionId)
     {
         await _database.InitializeAsync();
+
         return await _database.GetSessionByIdAsync(sessionId);
     }
 
@@ -52,7 +55,9 @@ public class SessionRepository
 
     public DateTime? GetLastSuccessfulSyncUtc()
     {
-        string? value = Preferences.Get(LastSyncKey, string.Empty);
+        string? value = Preferences.Get(
+            LastSyncKey,
+            string.Empty);
 
         if (DateTime.TryParse(value, out DateTime result))
             return result.ToUniversalTime();
@@ -76,25 +81,39 @@ public class SessionRepository
     {
         await _database.InitializeAsync();
 
-        var cloudSessions =
-            await _firebaseService.GetSessionsForEventAsync(eventId);
+        // Retrieve explicit cloud result.
+        var cloudResult =
+            await _firebaseService.GetSessionsForEventResultAsync(
+                eventId);
 
-        if (!string.IsNullOrWhiteSpace(_firebaseService.LastError))
+        // Never replace local sessions after failed retrieval.
+        if (!cloudResult.Success)
         {
             throw new InvalidOperationException(
-                _firebaseService.LastError);
+                string.IsNullOrWhiteSpace(cloudResult.ErrorMessage)
+                    ? "Session synchronization failed."
+                    : cloudResult.ErrorMessage);
         }
 
-        var localSessions = cloudSessions
+        // Map validated cloud records.
+        var localSessions = cloudResult.Records
             .Select(MapFirestoreSessionToLocal)
-            .Where(session => session.LocalId > 0)
             .ToList();
 
-        // Verify that all returned sessions belong to this event.
-        if (localSessions.Any(session => session.EventId != eventId))
+        // Validate before modifying local cache.
+        if (localSessions.Any(session =>
+            session.LocalId <= 0))
         {
             throw new InvalidOperationException(
-                "Firestore returned sessions belonging to another event.");
+                "Cloud snapshot contains an invalid session ID.");
+        }
+
+        if (localSessions.Any(session =>
+            session.EventId != eventId))
+        {
+            throw new InvalidOperationException(
+                "Cloud snapshot contains sessions belonging " +
+                "to another event.");
         }
 
         if (localSessions
@@ -102,14 +121,15 @@ public class SessionRepository
             .Any(group => group.Count() > 1))
         {
             throw new InvalidOperationException(
-                "Firestore returned duplicate session IDs.");
+                "Cloud snapshot contains duplicate session IDs.");
         }
 
-        // Replace this event's cache only after successful retrieval.
-        await _database.ReplaceSessionsForEventAsync(
+        // Transactionally replace this event's cached sessions.
+        await _database.ReconcileSessionsForEventAsync(
             eventId,
             localSessions);
 
+        // Record success only after reconciliation.
         RecordSuccessfulSync();
 
         return await _database.GetSessionsForEventAsync(eventId);
@@ -118,35 +138,130 @@ public class SessionRepository
     // ---------------------------------------------------------
     // SYNCHRONIZE ALL EVENT SESSIONS
     // ---------------------------------------------------------
+    // Retrieves Firestore sessions collection ONCE.
+    // Failed event-level reconciliation preserves that
+    // event's previously cached sessions.
+    // ---------------------------------------------------------
 
     public async Task<int> SynchronizeAllSessionsAsync(
         IEnumerable<LocalEvent> events)
     {
         await _database.InitializeAsync();
 
-        int successfulEvents = 0;
+        if (events == null)
+            throw new ArgumentNullException(nameof(events));
 
-        foreach (LocalEvent eventItem in events)
+        var activeEvents = events
+            .Where(eventItem => !eventItem.Deleted)
+            .ToList();
+
+        if (activeEvents.Count == 0)
         {
-            // Do not synchronize sessions for deleted events.
-            if (eventItem.Deleted)
-                continue;
+            RecordSuccessfulSync();
+            return 0;
+        }
 
+        // -----------------------------------------------------
+        // STEP 1: Retrieve complete sessions snapshot once.
+        // -----------------------------------------------------
+
+        var cloudResult =
+            await _firebaseService.GetAllSessionsResultAsync();
+
+        // A failed snapshot must not modify any cached sessions.
+        if (!cloudResult.Success)
+        {
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(cloudResult.ErrorMessage)
+                    ? "Session synchronization failed."
+                    : cloudResult.ErrorMessage);
+        }
+
+        // -----------------------------------------------------
+        // STEP 2: Map and group cloud sessions by event.
+        // -----------------------------------------------------
+
+        var allCloudSessions = cloudResult.Records
+            .Select(MapFirestoreSessionToLocal)
+            .ToList();
+
+        if (allCloudSessions.Any(session =>
+            session.LocalId <= 0 || session.EventId <= 0))
+        {
+            throw new InvalidOperationException(
+                "Cloud snapshot contains invalid session IDs.");
+        }
+
+        if (allCloudSessions
+            .GroupBy(session => session.LocalId)
+            .Any(group => group.Count() > 1))
+        {
+            throw new InvalidOperationException(
+                "Cloud snapshot contains duplicate session IDs.");
+        }
+
+        var sessionsByEvent = allCloudSessions
+            .GroupBy(session => session.EventId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.ToList());
+
+        // -----------------------------------------------------
+        // STEP 3: Reconcile each active event.
+        // -----------------------------------------------------
+
+        int successfulEvents = 0;
+        int failedEvents = 0;
+
+        foreach (LocalEvent eventItem in activeEvents)
+        {
             try
             {
-                await RefreshSessionsFromCloudAsync(
-                    eventItem.LocalId);
+                // Empty list is authoritative ONLY because
+                // the complete cloud snapshot succeeded.
+                List<LocalSession> eventSessions =
+                    sessionsByEvent.TryGetValue(
+                        eventItem.LocalId,
+                        out List<LocalSession>? groupedSessions)
+                        ? groupedSessions
+                        : new List<LocalSession>();
+
+                if (eventSessions.Any(session =>
+                    session.EventId != eventItem.LocalId))
+                {
+                    throw new InvalidOperationException(
+                        "Session event ID mismatch.");
+                }
+
+                await _database.ReconcileSessionsForEventAsync(
+                    eventItem.LocalId,
+                    eventSessions);
 
                 successfulEvents++;
             }
             catch (Exception ex)
             {
-                // Preserve cached sessions for failed event requests.
+                // Preserve previously cached sessions for
+                // this event when its reconciliation fails.
+                failedEvents++;
+
                 System.Diagnostics.Debug.WriteLine(
-                    $"Session sync failed for event " +
+                    $"Session reconciliation failed for event " +
                     $"{eventItem.LocalId}: {ex.Message}");
             }
         }
+
+        // -----------------------------------------------------
+        // STEP 4: Record synchronization status.
+        // -----------------------------------------------------
+
+        if (successfulEvents > 0)
+            RecordSuccessfulSync();
+
+        System.Diagnostics.Debug.WriteLine(
+            $"Session synchronization completed. " +
+            $"Successful events: {successfulEvents}, " +
+            $"Failed events: {failedEvents}");
 
         return successfulEvents;
     }
@@ -174,6 +289,7 @@ public class SessionRepository
             }
         }
 
+        // Preserve offline/local cache fallback.
         return await GetLocalSessionsForEventAsync(eventId);
     }
 
@@ -189,7 +305,7 @@ public class SessionRepository
             LocalId = GetLong(data, "localId"),
 
             FirestoreDocumentId =
-                GetString(data, "documentId"),
+                GetString(data, "firestoreDocumentId"),
 
             EventId = GetLong(data, "eventId"),
 
@@ -223,8 +339,11 @@ public class SessionRepository
         Dictionary<string, object> data,
         string key)
     {
-        if (!data.TryGetValue(key, out var value) || value == null)
+        if (!data.TryGetValue(key, out object? value)
+            || value == null)
+        {
             return string.Empty;
+        }
 
         return value.ToString() ?? string.Empty;
     }
@@ -233,8 +352,11 @@ public class SessionRepository
         Dictionary<string, object> data,
         string key)
     {
-        if (!data.TryGetValue(key, out var value) || value == null)
+        if (!data.TryGetValue(key, out object? value)
+            || value == null)
+        {
             return 0;
+        }
 
         try
         {
@@ -250,8 +372,11 @@ public class SessionRepository
         Dictionary<string, object> data,
         string key)
     {
-        if (!data.TryGetValue(key, out var value) || value == null)
+        if (!data.TryGetValue(key, out object? value)
+            || value == null)
+        {
             return 0;
+        }
 
         try
         {
@@ -267,8 +392,11 @@ public class SessionRepository
         Dictionary<string, object> data,
         string key)
     {
-        if (!data.TryGetValue(key, out var value) || value == null)
+        if (!data.TryGetValue(key, out object? value)
+            || value == null)
+        {
             return false;
+        }
 
         try
         {

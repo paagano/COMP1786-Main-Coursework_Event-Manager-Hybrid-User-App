@@ -408,11 +408,14 @@ public partial class AppShell : Shell
                 "Synchronization",
                 "Internet connectivity is no longer available.",
                 "OK");
+
             return;
         }
 
         _isSynchronizing = true;
+
         bool eventsCompleted = false;
+        bool dashboardRefreshCompleted = false;
 
         try
         {
@@ -422,24 +425,95 @@ public partial class AppShell : Shell
                 "then sessions for those events.",
                 "Start");
 
+            // -----------------------------------------------------
+            // STEP 1: Synchronize events.
+            // -----------------------------------------------------
+
             var cloudEvents =
                 await _eventRepository.RefreshEventsFromCloudAsync();
 
             eventsCompleted = true;
 
-            int eventCount = cloudEvents.Count(item => !item.Deleted);
+            int eventCount = cloudEvents.Count(
+                item => !item.Deleted);
+
+            // -----------------------------------------------------
+            // STEP 2: Synchronize sessions.
+            // -----------------------------------------------------
 
             int sessionEventCount =
-                await _sessionRepository.SynchronizeAllSessionsAsync(cloudEvents);
+                await _sessionRepository.SynchronizeAllSessionsAsync(
+                    cloudEvents);
+
+            int activeEventCount = cloudEvents.Count(
+                item => !item.Deleted);
+
+            int failedSessionEventCount =
+                Math.Max(
+                    0,
+                    activeEventCount - sessionEventCount);
+
+            // -----------------------------------------------------
+            // STEP 3: Refresh dashboard.
+            // -----------------------------------------------------
 
             if (Shell.Current?.CurrentPage is MainPage mainPage)
+            {
                 await mainPage.RefreshAfterSynchronizationAsync();
+                dashboardRefreshCompleted = true;
+            }
+            else
+            {
+                // Dashboard may not currently be visible.
+                dashboardRefreshCompleted = true;
+            }
+
+            // -----------------------------------------------------
+            // STEP 4: Accurate synchronization feedback.
+            // -----------------------------------------------------
+
+            string synchronizationStatus;
+            string synchronizationMessage;
+
+            if (failedSessionEventCount == 0)
+            {
+                synchronizationStatus =
+                    "Synchronization Complete";
+
+                synchronizationMessage =
+                    "Cloud synchronization completed successfully.\n\n" +
+                    $"Events synchronized: {eventCount}\n" +
+                    $"Events with successful session synchronization: " +
+                    $"{sessionEventCount}\n\n" +
+                    "All event and session synchronization operations " +
+                    "completed successfully.";
+            }
+            else
+            {
+                synchronizationStatus =
+                    "Synchronization Partially Complete";
+
+                synchronizationMessage =
+                    "Event synchronization completed successfully, " +
+                    "but some session synchronization operations failed.\n\n" +
+                    $"Events synchronized: {eventCount}\n" +
+                    $"Events with successful session synchronization: " +
+                    $"{sessionEventCount}\n" +
+                    $"Events with unsuccessful session synchronization: " +
+                    $"{failedSessionEventCount}\n\n" +
+                    "Previously cached sessions for unsuccessful events " +
+                    "have been retained.";
+            }
+
+            if (!dashboardRefreshCompleted)
+            {
+                synchronizationMessage +=
+                    "\n\nThe dashboard could not be refreshed.";
+            }
 
             await DisplayAlert(
-                "Synchronization Complete",
-                $"Events synchronized: {eventCount}\n" +
-                $"Events with successful session synchronization: {sessionEventCount}\n\n" +
-                "The local cache has been updated.",
+                synchronizationStatus,
+                synchronizationMessage,
                 "OK");
         }
         catch (Exception ex)
@@ -447,13 +521,34 @@ public partial class AppShell : Shell
             System.Diagnostics.Debug.WriteLine(
                 $"Cloud synchronization error: {ex}");
 
+            // -----------------------------------------------------
+            // STEP 5: Report actual failure stage.
+            // -----------------------------------------------------
+
+            string failureMessage;
+
+            if (!eventsCompleted)
+            {
+                failureMessage =
+                    "Event synchronization failed.\n\n" +
+                    "Existing local event and session data " +
+                    "has been retained.";
+            }
+            else
+            {
+                failureMessage =
+                    "Events were synchronized successfully, " +
+                    "but a subsequent synchronization operation failed.\n\n" +
+                    "Existing cached session data has been retained " +
+                    "where synchronization did not complete.";
+            }
+
+            failureMessage +=
+                "\n\nDetails: " + ex.Message;
+
             await DisplayAlert(
-                "Synchronization",
-                eventsCompleted
-                    ? "Events synchronized, but session synchronization " +
-                      "or the final refresh encountered an error.\n\n" + ex.Message
-                    : "Event synchronization failed. Existing local data " +
-                      "has been retained.\n\n" + ex.Message,
+                "Synchronization Failed",
+                failureMessage,
                 "OK");
         }
         finally

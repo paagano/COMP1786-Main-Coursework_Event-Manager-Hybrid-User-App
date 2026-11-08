@@ -30,12 +30,14 @@ public class EventRepository
     public async Task<List<LocalEvent>> GetLocalEventsAsync()
     {
         await _database.InitializeAsync();
+
         return await _database.GetAllEventsAsync();
     }
 
     public async Task<LocalEvent?> GetLocalEventByIdAsync(long eventId)
     {
         await _database.InitializeAsync();
+
         return await _database.GetEventByIdAsync(eventId);
     }
 
@@ -45,7 +47,9 @@ public class EventRepository
 
     public DateTime? GetLastSuccessfulSyncUtc()
     {
-        string? value = Preferences.Get(LastSyncKey, string.Empty);
+        string? value = Preferences.Get(
+            LastSyncKey,
+            string.Empty);
 
         if (DateTime.TryParse(value, out DateTime result))
             return result.ToUniversalTime();
@@ -68,55 +72,63 @@ public class EventRepository
     {
         await _database.InitializeAsync();
 
-        // Keep local favourite selections.
-        var existingLocalEvents =
-            await _database.GetAllEventsAsync();
+        // -----------------------------------------------------
+        // STEP 1: Retrieve explicit cloud result.
+        // -----------------------------------------------------
 
-        var existingFavorites = existingLocalEvents
-            .ToDictionary(
-                eventItem => eventItem.LocalId,
-                eventItem => eventItem.IsFavorite);
+        var cloudResult =
+            await _firebaseService.GetEventsResultAsync();
 
-        // Retrieve the complete cloud response.
-        var cloudEvents =
-            await _firebaseService.GetEventsAsync();
-
-        // Do not update local data when Firebase reports failure.
-        if (!string.IsNullOrWhiteSpace(_firebaseService.LastError))
+        // Failed retrieval must NEVER modify local records.
+        if (!cloudResult.Success)
         {
             throw new InvalidOperationException(
-                _firebaseService.LastError);
+                string.IsNullOrWhiteSpace(cloudResult.ErrorMessage)
+                    ? "Event synchronization failed."
+                    : cloudResult.ErrorMessage);
         }
 
-        var localEvents = cloudEvents
+        // -----------------------------------------------------
+        // STEP 2: Map validated cloud records.
+        // -----------------------------------------------------
+
+        var localEvents = cloudResult.Records
             .Select(MapFirestoreEventToLocal)
-            .Where(eventItem => eventItem.LocalId > 0)
             .ToList();
 
-        // Prevent duplicate local IDs from corrupting the snapshot.
+        // Defensive validation before reconciliation.
+        if (localEvents.Any(eventItem => eventItem.LocalId <= 0))
+        {
+            throw new InvalidOperationException(
+                "Cloud snapshot contains an invalid event ID.");
+        }
+
         if (localEvents
             .GroupBy(eventItem => eventItem.LocalId)
             .Any(group => group.Count() > 1))
         {
             throw new InvalidOperationException(
-                "Firestore returned duplicate event IDs.");
+                "Cloud snapshot contains duplicate event IDs.");
         }
 
-        // Preserve locally stored favourites.
-        foreach (LocalEvent eventItem in localEvents)
-        {
-            eventItem.IsFavorite =
-                existingFavorites.TryGetValue(
-                    eventItem.LocalId,
-                    out bool favorite)
-                    && favorite;
-        }
+        // -----------------------------------------------------
+        // STEP 3: Reconcile local cache transactionally.
+        // -----------------------------------------------------
+        // AppDatabase preserves favourites and removes stale
+        // events only after this successful cloud retrieval.
+        // -----------------------------------------------------
 
-        // Update downloaded records transactionally.
-        await _database.SaveEventsAsync(localEvents);
+        await _database.ReconcileEventsAsync(localEvents);
 
-        // Record successful synchronization only after saving.
+        // -----------------------------------------------------
+        // STEP 4: Record successful synchronization.
+        // -----------------------------------------------------
+
         RecordSuccessfulSync();
+
+        // -----------------------------------------------------
+        // STEP 5: Return refreshed local cache.
+        // -----------------------------------------------------
 
         return await _database.GetAllEventsAsync();
     }
@@ -143,6 +155,7 @@ public class EventRepository
             }
         }
 
+        // Preserve cached events if cloud retrieval fails.
         return await GetLocalEventsAsync();
     }
 
@@ -188,7 +201,9 @@ public class EventRepository
     {
         if (!data.TryGetValue(key, out object? value)
             || value == null)
+        {
             return string.Empty;
+        }
 
         return value.ToString()?.Trim() ?? string.Empty;
     }
@@ -200,7 +215,9 @@ public class EventRepository
         if (data.TryGetValue(key, out object? value)
             && value != null
             && long.TryParse(value.ToString(), out long result))
+        {
             return result;
+        }
 
         return 0;
     }
@@ -212,7 +229,9 @@ public class EventRepository
         if (data.TryGetValue(key, out object? value)
             && value != null
             && bool.TryParse(value.ToString(), out bool result))
+        {
             return result;
+        }
 
         return false;
     }
